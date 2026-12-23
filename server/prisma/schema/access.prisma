@@ -1,0 +1,155 @@
+// ============================================================================
+// NEED-TO-KNOW ENGINE (X1)
+// Progressive disclosure: L0 blind hit → L1 identity metadata → L2 VIEW → L3 DOWNLOAD
+// Access requests are originator-controlled, multi-approver, time-boxed.
+// ============================================================================
+
+enum AccessLevel {
+  VIEW
+  DOWNLOAD
+}
+
+enum AccessRequestStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  PARTIALLY_APPROVED
+  DENIED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum AccessItemStatus {
+  PENDING
+  APPROVED
+  APPROVED_AS_VIEW
+  DENIED
+  INFO_REQUESTED
+}
+
+enum Urgency {
+  ROUTINE
+  URGENT
+}
+
+enum PurposeCode {
+  ACTIVE_INVESTIGATION
+  INTELLIGENCE_GATHERING
+  COURT_PROCEEDINGS
+  INTER_AGENCY_SHARING
+  SUPERVISORY_REVIEW
+  AUDIT
+}
+
+// A preliminary inquiry scopes cross-case search sessions.
+// Visible to the user's supervisor. Expires in ≤ 7 days.
+model PreliminaryInquiry {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  reason       String
+  supervisorId String?
+  supervisor   User?    @relation("InquirySupervisor", fields: [supervisorId], references: [id])
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  searchBudgetUsed Int @default(0)
+
+  @@index([userId])
+  @@map("preliminary_inquiry")
+}
+
+// One request bundles all files a requester wants from an originating case.
+// It is always linked to the REQUESTER's own assigned case as justification.
+model AccessRequest {
+  id             String              @id @default(cuid())
+  requesterId    String
+  requester      User                @relation("AccessRequester", fields: [requesterId], references: [id])
+  linkedCaseId   String // requester's own case — required justification
+  linkedCase     Case                @relation("LinkedAccessCase", fields: [linkedCaseId], references: [id])
+  purposeCode    PurposeCode
+  justification  String
+  urgency        Urgency             @default(ROUTINE)
+  status         AccessRequestStatus @default(PENDING)
+  requestedAt    DateTime            @default(now())
+  slaDueAt       DateTime // computed from urgency
+  decidedAt      DateTime?
+  ledgerAnchorId String? // decision hash on ledger
+
+  items         AccessRequestItem[]
+  approvalSteps ApprovalStep[]
+
+  @@index([requesterId])
+  @@index([status])
+  @@map("access_request")
+}
+
+// Per-file line item inside a request.
+model AccessRequestItem {
+  id             String           @id @default(cuid())
+  requestId      String
+  request        AccessRequest    @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  evidenceFileId String
+  evidenceFile   EvidenceFile     @relation(fields: [evidenceFileId], references: [id])
+  requestedLevel AccessLevel
+  status         AccessItemStatus @default(PENDING)
+  decidedById    String?
+  decidedBy      User?            @relation("ItemDecider", fields: [decidedById], references: [id])
+  decisionReason String?
+  decidedAt      DateTime?
+
+  grant         AccessGrant?
+  approvalSteps ApprovalStep[]
+
+  @@unique([requestId, evidenceFileId])
+  @@index([requestId])
+  @@map("access_request_item")
+}
+
+// Each approver's individual decision for a request.
+model ApprovalStep {
+  id            String        @id @default(cuid())
+  requestId     String
+  request       AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  itemId        String?
+  item          AccessRequestItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  approverId    String
+  approver      User          @relation("ApprovalStepApprover", fields: [approverId], references: [id])
+  decision      String? // APPROVED | APPROVED_AS_VIEW | DENIED | INFO_REQUESTED
+  at            DateTime?
+  mfaVerifiedAt DateTime?
+  note          String?
+
+  @@index([requestId])
+  @@index([itemId])
+  @@map("approval_step")
+}
+
+// A time-boxed, revocable access grant for one file (or whole case).
+// Enforced in resolveEvidenceAccess().
+model AccessGrant {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation("AccessGrantee", fields: [userId], references: [id])
+  evidenceFileId   String?
+  evidenceFile     EvidenceFile?      @relation(fields: [evidenceFileId], references: [id])
+  caseId           String? // if null, single-file grant
+  case             Case?              @relation("CaseAccessGrant", fields: [caseId], references: [id])
+  level            AccessLevel
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokedById      String?
+  revokedBy        User?              @relation("GrantRevoker", fields: [revokedById], references: [id])
+  maxViews         Int                @default(100)
+  maxDownloads     Int                @default(5)
+  viewCount        Int                @default(0)
+  downloadCount    Int                @default(0)
+  watermarkProfile String?
+  requestItemId    String?            @unique
+  requestItem      AccessRequestItem? @relation(fields: [requestItemId], references: [id])
+
+  @@index([userId])
+  @@index([evidenceFileId])
+  @@index([expiresAt])
+  @@map("access_grant")
+}

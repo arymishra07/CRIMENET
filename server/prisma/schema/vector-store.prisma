@@ -1,0 +1,12 @@
+// Vectors for VECTOR_STORE=pgvector. Accessed only through PgVectorStore (raw SQL).
+model VectorRecord {
+  indexName String                @map("index_name")
+  namespace String
+  id        String
+  embedding Unsupported("vector")
+  metadata  Json                  @default("{}")
+  updatedAt DateTime              @default(now()) @map("updated_at")
+
+  @@id([indexName, namespace, id])
+  @@map("vector_record")
+}

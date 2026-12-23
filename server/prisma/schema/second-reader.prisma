@@ -1,0 +1,71 @@
+// ============================================================================
+// SECOND READER -- an optional reader outside the network, for places where our own reading is weak.
+// What it says is shown beside our reading. It is no observation, no source and no evidence.
+// See docs/implementation/M20.md.
+// ============================================================================
+
+/// The agency's written permission to send case data to one provider in one region. Nothing is sent without one.
+model SecondReaderApproval {
+  id            String    @id @default(cuid())
+  provider      String
+  region        String // where the provider may work on it: "us" or "global"
+  approvedBy    String // name and post, as signed
+  reference     String // number of the letter
+  approvedOn    DateTime  @db.Date
+  recordedById  String
+  recordedAt    DateTime  @default(now())
+  withdrawnById String?
+  withdrawnAt   DateTime?
+
+  readings SecondReading[]
+
+  @@index([withdrawnAt, recordedAt])
+  @@map("second_reader_approval")
+}
+
+enum SecondReadingState {
+  RUNNING
+  DONE
+  ERROR
+}
+
+/// One call: what was asked, for which place of which file, what it cost and what our code made of the answer.
+model SecondReading {
+  id             String             @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  page           Int
+  part           String // "fir-fields" or "bill-fields"
+  target         String // the field of the report, or "page"
+  sourceKey      String // SHA-256 of what our own reading holds for the place; another reading of the file, another key
+  inputKey       String // the same with model and prompt version: never paid for twice
+  promptVersion  String
+  approvalId     String
+  provider       String
+  region         String
+  askedModel     String
+  answeredBy     String? // the model named in the answer
+  picture        Boolean
+  hidden         Int                @default(0) // names and numbers replaced before sending
+  state          SecondReadingState @default(RUNNING)
+  error          String? // a code, never text of the document
+  result         Json?
+  dropped        Int                @default(0) // quotes that do not stand where the reader said
+  costNanoUsd    BigInt // while it runs, and when the answer never came, the most it can cost
+  costEstimated  Boolean            @default(true)
+  inputTokens    Int?
+  outputTokens   Int?
+  cacheRead      Int?
+  cacheWrite     Int?
+  startedById    String
+  startedAt      DateTime           @default(now())
+  finishedAt     DateTime?
+
+  evidenceFile EvidenceFile         @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  approval     SecondReaderApproval @relation(fields: [approvalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([evidenceFileId, part, page])
+  @@index([inputKey])
+  @@index([startedAt])
+  @@map("second_reading")
+}

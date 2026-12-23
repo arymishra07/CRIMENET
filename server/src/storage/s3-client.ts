@@ -1,0 +1,13 @@
+import type { S3ClientConfig } from '@aws-sdk/client-s3';
+import { env } from '../env.js';
+
+/** Where the evidence bucket is and how to sign in to it. */
+export const storeSettings: S3ClientConfig = {
+  endpoint: env.S3_ENDPOINT,
+  region: env.S3_REGION,
+  forcePathStyle: env.S3_FORCE_PATH_STYLE,
+  credentials: {
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+  },
+};

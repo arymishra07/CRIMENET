@@ -1,0 +1,28 @@
+Calling Number,Called Number,Date,Time,Time Zone,Type,Direction,Text,Row
++15713083236,+17033409661,2012-06-12,21:25:04,UTC+00:00,SMS,Incoming,What are you up to this weekend? ,6
++17038296071,+17033409661,2012-06-13,17:30:28,UTC+00:00,SMS,Incoming,"I'm going out with dad after school for pizza! Thought I'd let you know if you planned to cook. 
+T",7
++17033409661,+15713083236,2012-06-13,18:30:38,UTC+00:00,SMS,Outgoing,I don't have any big plans. How about you?,8
++17033409661,+17038296071,2012-06-13,18:33:46,UTC+00:00,SMS,Outgoing,"Ok, sounds good.",9
++17033409661,+17038296071,2012-07-03,13:41:51,UTC+00:00,SMS,Outgoing,Hey honey. I'm not sure if we can afford Prufrock anymore... What do you think about maybe switching to someplace else?,12
++17038296071,+17033409661,2012-07-03,14:04:32,UTC+00:00,SMS,Incoming,moving schools at this point would be the worst! i would rather live with dad and stay at prufrock then change schools :(,13
++12027252124,+17033409661,2012-07-05,18:18:23,UTC+00:00,SMS,Incoming,Sounds good let's shoot for one àt Bubba s grill,14
++17033409661,+12027252124,2012-07-05,18:20:26,UTC+00:00,SMS,Outgoing,Okay that sounds great. See you there,15
++17033409661,+15713083236,2012-07-06,15:02:19,UTC+00:00,SMS,Outgoing,Hey can you give me a call,16
++15713083236,+17033409661,2012-07-06,15:08:37,UTC+00:00,SMS,Incoming,Sis I'm really busy can we can do this later,17
++17033409661,+15713083236,2012-07-06,15:11:54,UTC+00:00,SMS,Outgoing,"
+
+No pat this is important I need you to call me soon",18
++15713083236,+17033409661,2012-07-06,15:13:31,UTC+00:00,SMS,Incoming,Ok ok I'll call in 5,19
++12027252124,+17033409661,2012-07-06,16:27:16,UTC+00:00,SMS,Incoming,I have a table inside,20
++17033409661,+12027252124,2012-07-06,16:27:50,UTC+00:00,SMS,Outgoing,Okay brt,21
++15713083236,+17033409661,2012-07-10,15:26:19,UTC+00:00,SMS,Incoming,hey sis yo friend coral got a  email the attachment needs to be changed to pdf let her know,23
++17033409661,+15713083236,2012-07-10,15:58:04,UTC+00:00,SMS,Outgoing,Sure thing I'll get on it,24
++17033409661,,2012-07-10,16:37:09,UTC+00:00,SMS,Not sent,,26
++17033409661,+17038296071,2012-07-10,17:18:38,UTC+00:00,SMS,Outgoing,Going to lunch.  You want to go????!,27
++17033409661,+17038296071,2012-07-10,18:19:24,UTC+00:00,SMS,Outgoing,Back at work,28
++17038296071,+17033409661,2012-07-10,18:58:24,UTC+00:00,SMS,Incoming,I'm busy. Maybe this weekend if dad isn't busy,29
++12027252124,+17033409661,2012-07-11,12:41:45,UTC+00:00,SMS,Incoming,I'm almost there where should I meet you? ,30
++17033409661,+12027252124,2012-07-11,12:49:08,UTC+00:00,SMS,Outgoing,"Just meet me out front, I'll take the tablet in.",31
++17033409661,+12027252124,2012-07-12,17:06:45,UTC+00:00,SMS,Outgoing,How's the flashmob going,32
++17038296071,+17033409661,2012-07-13,01:02:10,UTC+00:00,SMS,Incoming,I really want to go to Dad's this weekend.  He said he'll take me shopping for school,33

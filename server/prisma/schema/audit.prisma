@@ -1,0 +1,175 @@
+// ============================================================================
+// AUDIT � append-only. Every query, expansion, face-match, export.
+// ============================================================================
+enum AuditAction {
+  READ
+  WRITE
+  ERASE
+  FACE_MATCH_QUERY
+  FACE_MATCH_CONFIRM
+  FACE_MATCH_REJECT
+  CASE_EXPORT
+  GRAPH_QUERY
+  NL_QUERY
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+  WARRANT_ESCALATION
+  GRAPH_WRITE
+  BREAK_GLASS
+  INVITE_CREATE
+  INVITE_REVOKE
+  INVITE_RESEND
+  MFA_VERIFY
+  MFA_FAILED
+  CASE_CREATE
+  CASE_UPDATE
+  CASE_DELETE
+  EVIDENCE_UPLOAD
+  EVIDENCE_DOWNLOAD
+  EVIDENCE_VIEW
+  EVIDENCE_VERIFY
+  EVIDENCE_DELETE
+  FACE_SEARCH
+  ER_MERGE
+  ER_SPLIT
+  RAG_QUERY
+  SEARCH
+  EXPORT
+  WARRANT_APPROVE
+  WARRANT_REJECT
+  USER_CREATE
+  USER_UPDATE
+  USER_BAN
+  PERMISSION_DENIED
+  SYSTEM_TASK
+  CDR_QUERY
+  TOWER_DUMP
+  UNMASK_PERSON
+  MONEY_TRAIL_QUERY
+  OFFENCE_LINK
+  // X1 Need-to-Know audit actions
+  ACCESS_REQUESTED
+  ACCESS_DECIDED
+  ACCESS_GRANT_USED
+  ACCESS_GRANT_REVOKED
+  CROSS_SCOPE_SEARCH
+  PRELIMINARY_INQUIRY
+  ACCESS_BREAK_GLASS
+  // X2 DLP audit actions
+  VIEWER_TOKEN_ISSUED
+  EVIDENCE_VIEW_TILE
+  WATERMARK_EMBED
+  DOWNLOAD_RECEIPT
+  DOWNLOAD_BUDGET_EXCEEDED
+  TRIPWIRE_HIT
+  NETWORK_FENCE_DENIED
+  VOLUME_ALERT
+  TRIPWIRE_CREATE
+  TRIPWIRE_ROTATE
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+  SERVICE
+}
+
+enum Outcome {
+  SUCCESS
+  DENIED
+  ERROR
+}
+
+enum AlertStatus {
+  OPEN
+  ACK
+  CLOSED
+}
+
+// Loosely coupled by design (see file header) � resourceType/resourceId is
+// a descriptive pointer, not an FK, so this table never blocks a delete
+// and never needs a migration to audit a new resource type.
+model AuditLog {
+  id           String      @id @default(cuid())
+  seq          BigInt      @default(autoincrement())
+  actorType    ActorType
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id])
+  action       AuditAction
+  outcome      Outcome
+  requestId    String
+  sessionId    String?
+  userAgent    String?
+  caseId       String?
+  purpose      String?
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  before       Json?
+  after        Json?
+  ipAddress    String?
+  prevHash     String?
+  entryHash    String      @default("")
+  createdAt    DateTime    @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+model CaseExport {
+  id                    String    @id @default(cuid())
+  caseId                String
+  case                  Case      @relation(fields: [caseId], references: [id])
+  exportedById          String
+  exportedBy            User      @relation(fields: [exportedById], references: [id])
+  filters               Json?
+  /// PENDING, AWAITING_APPROVAL, BUILDING, COMPLETED, FAILED, REFUSED or WITHDRAWN.
+  status                String    @default("PENDING")
+  /// The case was SENSITIVE or RESTRICTED when the export was asked for. The database then wants a second officer.
+  needsApproval         Boolean   @default(false)
+  reason                String?
+  approvedById          String?
+  approvedAt            DateTime?
+  closedById            String?
+  closedAt              DateTime?
+  closeReason           String?
+  /// Null: made before redaction, with the original files in it. Such a package is not handed out any more.
+  redactionVersion      String?
+  /// Fingerprint of the names and numbers that were taken out. A package made by older rules is not handed out.
+  rulesHash             String?
+  storageKey            String? // R2 key for the completed ZIP
+  manifestHash          String? // SHA-256 of manifest.json
+  ed25519Signature      String? // base64 Ed25519 signature over manifestHash
+  signingKeyFingerprint String? // Key fingerprint for verification
+  ledgerAnchorId        String? // LedgerAnchor row id after anchoring
+  ledgerTxId            String? // Legacy field
+  errorMessage          String?
+  createdAt             DateTime  @default(now())
+  completedAt           DateTime?
+
+  releases PackageRelease[]
+
+  @@index([caseId])
+  @@map("case_export")
+}
+
+model SecurityAlert {
+  id        String      @id @default(cuid())
+  /// Empty when the system raises the alert about itself.
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id])
+  kind      String
+  severity  String
+  evidence  Json
+  status    AlertStatus @default(OPEN)
+  createdAt DateTime    @default(now())
+  ackById   String?
+  ackBy     User?       @relation("AlertAckBy", fields: [ackById], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("security_alert")
+}

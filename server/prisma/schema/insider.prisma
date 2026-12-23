@@ -1,0 +1,117 @@
+// ============================================================================
+// Insider Threat Program Schema (X3)
+// ============================================================================
+
+enum ConflictKind {
+  RELATIVE
+  ASSOCIATE
+  FORMER_COLLEAGUE
+  OTHER
+}
+
+enum RandomReviewVerdict {
+  LEGITIMATE
+  QUESTIONABLE
+  ESCALATE
+}
+
+enum InsiderCaseStatus {
+  OPEN
+  CLOSED
+}
+
+enum InsiderRestrictionType {
+  EXPORT_FREEZE
+  VIEWER_ONLY
+  ACCOUNT_SUSPENSION
+}
+
+enum InsiderRestrictionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+model UserRiskScore {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation("RiskScoreUser", fields: [userId], references: [id], onDelete: Cascade)
+  score      Float
+  band       String // e.g. "LOW", "MEDIUM", "HIGH"
+  factors    Json // Risk factors contributing to the score
+  computedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([computedAt])
+  @@map("user_risk_score")
+}
+
+model ConflictDeclaration {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation("ConflictDeclarer", fields: [userId], references: [id], onDelete: Cascade)
+  kind           ConflictKind
+  identifierHash String // HMAC-SHA256 of the normalized identifier
+  declaredAt     DateTime     @default(now())
+  verifiedById   String?
+  verifiedBy     User?        @relation("ConflictVerifier", fields: [verifiedById], references: [id])
+  verifiedAt     DateTime?
+  expiresAt      DateTime?
+
+  @@index([userId])
+  @@index([identifierHash])
+  @@map("conflict_declaration")
+}
+
+model RandomReview {
+  id             String               @id @default(cuid())
+  targetActionId String // E.g. AuditLog ID for the view/download
+  subjectId      String
+  subject        User                 @relation("ReviewSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+  reviewerId     String
+  reviewer       User                 @relation("Reviewer", fields: [reviewerId], references: [id])
+  verdict        RandomReviewVerdict?
+  reason         String?
+  createdAt      DateTime             @default(now())
+  reviewedAt     DateTime?
+
+  @@index([subjectId])
+  @@index([reviewerId])
+  @@map("random_review")
+}
+
+model InsiderCase {
+  id           String               @id @default(cuid())
+  subjectId    String
+  subject      User                 @relation("InsiderCaseSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+  openedById   String
+  openedBy     User                 @relation("InsiderCaseOpener", fields: [openedById], references: [id])
+  status       InsiderCaseStatus    @default(OPEN)
+  silentWatch  Boolean              @default(false)
+  timeline     Json? // Important events
+  findings     String?
+  createdAt    DateTime             @default(now())
+  restrictions InsiderRestriction[]
+
+  @@index([subjectId])
+  @@map("insider_case")
+}
+
+model InsiderRestriction {
+  id          String                   @id @default(cuid())
+  caseId      String
+  case        InsiderCase              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  type        InsiderRestrictionType
+  status      InsiderRestrictionStatus @default(PENDING)
+  startTime   DateTime?
+  endTime     DateTime?
+  approval1Id String?
+  approval1   User?                    @relation("RestrictionApproval1", fields: [approval1Id], references: [id])
+  approval2Id String?
+  approval2   User?                    @relation("RestrictionApproval2", fields: [approval2Id], references: [id])
+  createdAt   DateTime                 @default(now())
+
+  @@index([caseId])
+  @@map("insider_restriction")
+}

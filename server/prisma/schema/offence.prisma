@@ -1,0 +1,47 @@
+// ============================================================================
+// OFFENCE CATALOGUE — OffenceSection reference table.
+// Legal content (code, title, ipcEquivalent, etc.) is imported from a CSV
+// provided by the legal team. This file defines the schema only.
+// ============================================================================
+
+enum OffenceAct {
+  BNS // Bharatiya Nyaya Sanhita 2023
+  BNSS // Bharatiya Nagarik Suraksha Sanhita 2023
+  IPC // Indian Penal Code 1860 (legacy, for backward compat)
+  SPECIAL // Special/local laws (POCSO, NDPS, etc.)
+}
+
+model OffenceSection {
+  id              String     @id @default(cuid())
+  code            String     @unique // e.g. "BNS-64", "IPC-302"
+  act             OffenceAct
+  title           String // Short title — populated from CSV
+  ipcEquivalent   String? // For BNS sections, the old IPC equivalent
+  category        String? // e.g. "SEXUAL_OFFENCE", "HOMICIDE", "FRAUD"
+  isSexualOffence Boolean    @default(false)
+  isHeinous       Boolean    @default(false)
+  severityWeight  Float      @default(1.0) // Used in zone-risk computation
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  caseLinks       OffenceSectionOnCase[]
+  primaryForCases Case[]
+
+  @@index([act])
+  @@index([isSexualOffence])
+  @@map("offence_section")
+}
+
+// Many-to-many: a case can involve multiple offence sections
+model OffenceSectionOnCase {
+  caseId           String
+  case             Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  offenceSectionId String
+  offenceSection   OffenceSection @relation(fields: [offenceSectionId], references: [id])
+  addedAt          DateTime       @default(now())
+  addedById        String?
+
+  @@id([caseId, offenceSectionId])
+  @@map("offence_section_on_case")
+}

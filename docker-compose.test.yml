@@ -1,0 +1,42 @@
+# Throwaway databases for the tests, started by scripts/test-isolated.sh. Their data lives in memory only and
+# is gone when the containers stop. Own project name and password: they cannot reach the normal stack's data.
+name: crimenet-fixtures
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: ${FIXTURE_PASSWORD:?start this with scripts/test-isolated.sh}
+    tmpfs: [/var/lib/postgresql/data]
+    ports: ["127.0.0.1::5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fixture -d fixture"]
+      interval: 2s
+      retries: 30
+
+  neo4j:
+    image: neo4j:5-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+    environment:
+      NEO4J_AUTH: neo4j/${FIXTURE_PASSWORD:?start this with scripts/test-isolated.sh}
+      FIXTURE_PASSWORD: ${FIXTURE_PASSWORD}
+      # Downloads the two public plugins on the first start. The volume keeps those files and nothing else.
+      NEO4J_PLUGINS: '["graph-data-science","apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: gds.*
+      NEO4J_dbms_security_procedures_allowlist: gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.louvain.stream,gds.louvain.stats,gds.eigenvector.stream,gds.graph.project,gds.graph.drop,gds.util.asNode,apoc.merge.node
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+      # The variable above is ours, not a Neo4j setting.
+      NEO4J_server_config_strict__validation_enabled: "false"
+    tmpfs: [/data, /logs]
+    volumes: ["plugins:/plugins"]
+    ports: ["127.0.0.1::7687"]
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$FIXTURE_PASSWORD\" 'RETURN 1' || exit 1"]
+      interval: 5s
+      start_period: 30s
+      retries: 40
+
+volumes:
+  plugins:

@@ -1,0 +1,36 @@
+// ============================================================================
+// ORG STRUCTURE
+// ============================================================================
+model PoliceStation {
+  id                 String   @id @default(cuid())
+  name               String
+  code               String   @unique
+  district           String
+  state              String
+  dutyOfficerContact String? // Phone/email for duty desk (X1 urgent notifications)
+  createdAt          DateTime @default(now())
+
+  users          User[]
+  invitedUsers   InvitedUser[]
+  cases          Case[]
+  importProfiles ImportProfile[]
+  tripwires      TripwireRecord[]
+
+  @@map("police_station")
+}
+
+enum RecertificationStatus {
+  PENDING
+  COMPLETED
+}
+
+model RecertificationCampaign {
+  id          String                @id @default(cuid())
+  stationId   String?
+  name        String
+  status      RecertificationStatus @default(PENDING)
+  startedAt   DateTime              @default(now())
+  completedAt DateTime?
+
+  @@map("recertification_campaign")
+}

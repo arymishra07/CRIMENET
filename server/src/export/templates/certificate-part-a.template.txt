@@ -1,0 +1,15 @@
+BSA Section 63(4) Certificate - Part A (Party Details)
+
+[STATUTORY_TEXT_PLACEHOLDER]
+
+Case ID: [CASE_ID]
+FIR: [FIR_NO] / [FIR_YEAR]
+Police Station: [POLICE_STATION]
+Generated At: [TIMESTAMP_IST]
+Manifest Hash: [MANIFEST_HASH]
+
+Officer Name: [EXPORTER_NAME]
+Designation: [EXPORTER_DESIGNATION]
+
+Signature:
+[SIGNATURE_BLANK]

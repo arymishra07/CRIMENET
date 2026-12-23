@@ -1,0 +1,14 @@
+Calling Number,Called Number,Date,Time,Time Zone,Type,Direction,Text,Row
++12027252124,7033409661,2012-07-05,00:22:10,UTC+00:00,SMS,Outgoing,Sounds good let's shoot for one àt Bubba s grill,6
++17033409661,+12027252124,2012-07-04,18:21:28,UTC+00:00,SMS,Incoming,Okay that sounds great. See you there,7
++12027252124,7033409661,2012-07-05,16:28:00,UTC+00:00,SMS,Outgoing,I have a table inside,8
++17033409661,+12027252124,2012-07-05,16:28:52,UTC+00:00,SMS,Incoming,Okay brt,9
++12027252124,7033409661,2012-07-10,12:39:21,UTC+00:00,SMS,Outgoing,I'm almost there where should I meet you? ,10
++17033409661,+12027252124,2012-07-10,12:50:17,UTC+00:00,SMS,Incoming,"Just meet me out front, I'll take the tablet in.",11
++12052085299,+12027252124,2012-07-10,15:45:11,UTC+00:00,SMS,Incoming,"I have to edit the files.  I'll send them later
+- alex.jfam11@gmail.com",12
++12052085299,+12027252124,2012-07-10,15:45:13,UTC+00:00,SMS,Incoming,(1/2)(Gmail) alex.jfam11... sent you an SMS from Gmail. You can reply to this msg or reply STOP to cancel.Reply HELP for help.Msg&Data rates,13
++12052085299,+12027252124,2012-07-10,15:45:21,UTC+00:00,SMS,Incoming,(2/2)may apply. g.co/gmailsms,14
++12027252124,+12052085299,2012-07-10,15:47:17,UTC+00:00,SMS,Outgoing,OK.  Going out for lunch.,15
++12027252124,+12052085299,2012-07-10,16:45:06,UTC+00:00,SMS,Outgoing,Did u send them,16
++17033409661,+12027252124,2012-07-11,17:07:59,UTC+00:00,SMS,Incoming,How's the flashmob going,19

@@ -1,0 +1,9 @@
+code,act,title,ipcEquivalent,category,isSexualOffence,isHeinous,severityWeight
+BNS_318,BNS,Cheating and dishonestly inducing delivery of property,IPC_420,FRAUD,false,false,50
+BNS_319,BNS,Cheating by personation,IPC_416,FRAUD,false,false,40
+BNS_316,BNS,Criminal breach of trust,IPC_406,FRAUD,false,false,45
+BNS_69,BNS,Sexual intercourse by employing deceitful means,IPC_375,SEXUAL,true,true,90
+BNS_111,BNS,Organized Crime,IPC_N/A,ORGANIZED_CRIME,false,true,95
+IT_66C,SPECIAL,Identity theft,N/A,CYBER,false,false,60
+IT_66D,SPECIAL,Cheating by personation by using computer resource,N/A,CYBER,false,false,60
+IT_67B,SPECIAL,Child pornography,N/A,CYBER,true,true,95

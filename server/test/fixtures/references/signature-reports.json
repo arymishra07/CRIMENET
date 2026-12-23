@@ -1,0 +1,326 @@
+{
+ "confirmed": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "b7955e2932555312bb51e4b042444cbcc117c2300ababa5dc2bbfc8e01d42d4d",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 1,
+   "sha256": "36b367ae268313ad0fed4ece3077087055880532f2b928dd2ef9e5e90df1a5de"
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_FILE",
+     "signedBytes": 2000,
+     "bytesAfter": 0,
+     "laterUpdates": 0
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "TRUSTED",
+     "anchor": "Common Name: TEST MEA-STYLE DEMO ROOT - NOT REAL, Organization: Test data only"
+    },
+    "revocation": {
+     "state": "NOT_REVOKED",
+     "revokedAt": null
+    },
+    "changes": {
+     "state": "NONE",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "noCancellationList": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "b7955e2932555312bb51e4b042444cbcc117c2300ababa5dc2bbfc8e01d42d4d",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 0,
+   "sha256": "b4acfd21a38e8fd0263850ba849b6d38026e5b1145cae945e38c35c924ea46fa"
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_FILE",
+     "signedBytes": 2000,
+     "bytesAfter": 0,
+     "laterUpdates": 0
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "TRUSTED",
+     "anchor": "Common Name: TEST MEA-STYLE DEMO ROOT - NOT REAL, Organization: Test data only"
+    },
+    "revocation": {
+     "state": "NO_INFORMATION",
+     "revokedAt": null
+    },
+    "changes": {
+     "state": "NONE",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "noTrustData": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "b7955e2932555312bb51e4b042444cbcc117c2300ababa5dc2bbfc8e01d42d4d",
+  "trustData": {
+   "certificates": 0,
+   "revocationLists": 0,
+   "sha256": null
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_FILE",
+     "signedBytes": 2000,
+     "bytesAfter": 0,
+     "laterUpdates": 0
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "NO_TRUST_DATA",
+     "anchor": null
+    },
+    "revocation": {
+     "state": "NOT_CHECKED",
+     "revokedAt": null
+    },
+    "changes": {
+     "state": "NONE",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "unknownIssuer": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "b7955e2932555312bb51e4b042444cbcc117c2300ababa5dc2bbfc8e01d42d4d",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 0,
+   "sha256": "64a0fd28a78750aea4e0a0ad736f99be361fd8adcd4227865b8cfe59539bc6ae"
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_FILE",
+     "signedBytes": 2000,
+     "bytesAfter": 0,
+     "laterUpdates": 0
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "UNKNOWN_ISSUER",
+     "anchor": null
+    },
+    "revocation": {
+     "state": "NOT_CHECKED",
+     "revokedAt": null
+    },
+    "changes": {
+     "state": "NONE",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "cancelled": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "b7955e2932555312bb51e4b042444cbcc117c2300ababa5dc2bbfc8e01d42d4d",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 1,
+   "sha256": "01dd9bfe28995122b160b9bd95f122d6d9de0afdad7672d00a0a2ef8f803c5dc"
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_FILE",
+     "signedBytes": 2000,
+     "bytesAfter": 0,
+     "laterUpdates": 0
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "TRUSTED",
+     "anchor": "Common Name: TEST MEA-STYLE DEMO ROOT - NOT REAL, Organization: Test data only"
+    },
+    "revocation": {
+     "state": "REVOKED",
+     "revokedAt": "2026-12-17T15:21:20+00:00"
+    },
+    "changes": {
+     "state": "NONE",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "changed": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "c92ed0e1059c1389420aea98175e5c2a4ec9acf83d08db7f66d4dd6b548eaa59",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 1,
+   "sha256": "f1ff8646ef29f9ad6b04159829d2adaf373e4f9362e0bcaaf7d5145f226d5900"
+  },
+  "looseSignatureData": false,
+  "signatures": [
+   {
+    "field": "Signature1",
+    "kind": "SIGNATURE",
+    "problem": null,
+    "coverage": {
+     "state": "WHOLE_REVISION",
+     "signedBytes": 2000,
+     "bytesAfter": 634,
+     "laterUpdates": 1
+    },
+    "bytes": "INTACT",
+    "trust": {
+     "state": "TRUSTED",
+     "anchor": "Common Name: TEST MEA-STYLE DEMO ROOT - NOT REAL, Organization: Test data only"
+    },
+    "revocation": {
+     "state": "NOT_REVOKED",
+     "revokedAt": null
+    },
+    "changes": {
+     "state": "NOT_PERMITTED",
+     "kind": null
+    },
+    "time": {
+     "claimed": "2026-12-22T15:21:21+00:00",
+     "timestamp": "NONE",
+     "timestampAt": null
+    },
+    "signer": {
+     "name": "TEST MEA-STYLE SIGNER - NOT REAL",
+     "organisation": "Test Office",
+     "issuer": "TEST MEA-STYLE DEMO ROOT - NOT REAL",
+     "serial": "32d59e932039870de96e14a89809df39039d3e5f",
+     "certificateSha256": "58a491c9921145f4b3de60298ce54740b84a9a8cca475490ac83b1b021f30515",
+     "validFrom": "2025-01-21T15:21:20+00:00",
+     "validTo": "2027-12-22T15:21:20+00:00",
+     "authority": "NOT_ESTABLISHED"
+    }
+   }
+  ]
+ },
+ "unsigned": {
+  "tool": "pyHanko",
+  "toolVersion": "0.38.2 (certvalidator 0.33.1)",
+  "sha256": "8229ee4643371755e04779fbdec88cdef629ea014b6c81968daeef8ba132a896",
+  "trustData": {
+   "certificates": 1,
+   "revocationLists": 0,
+   "sha256": "b4acfd21a38e8fd0263850ba849b6d38026e5b1145cae945e38c35c924ea46fa"
+  },
+  "looseSignatureData": false,
+  "signatures": []
+ }
+}

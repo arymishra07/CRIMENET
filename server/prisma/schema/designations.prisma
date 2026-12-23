@@ -1,0 +1,73 @@
+// ============================================================================
+// Records of the designations added with D-121. People are named by account id
+// only, as in the other statements of officers.
+// ============================================================================
+
+/// An account the cyber security head of its station blocked in an emergency. It stands until liftedAt is filled.
+model EmergencyBlock {
+  id              String    @id @default(cuid())
+  userId          String
+  policeStationId String
+  reason          String
+  blockedById     String
+  blockedAt       DateTime  @default(now())
+  liftedById      String?
+  liftedReason    String?
+  liftedAt        DateTime?
+
+  @@index([policeStationId, blockedAt])
+  @@index([userId])
+  @@map("emergency_block")
+}
+
+/// What an account that may only upload handed in, as the server received it. The file can be one the case had already.
+model UploadReceipt {
+  id             String       @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  uploadedById   String
+  fileName       String
+  sizeBytes      BigInt
+  sha256Hash     String
+  receivedAt     DateTime     @default(now())
+
+  @@index([uploadedById, receivedAt])
+  @@index([evidenceFileId])
+  @@map("upload_receipt")
+}
+
+/// What a forensic expert writes about one file. It decides nothing; no result reads it.
+model ExpertOpinion {
+  id             String       @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  authorId       String
+  opinion        String
+  createdAt      DateTime     @default(now())
+
+  @@index([evidenceFileId, createdAt])
+  @@map("expert_opinion")
+}
+
+/// An approved export given to one public prosecutor for a stated time. The fingerprint is that of the package itself.
+model PackageRelease {
+  id              String     @id @default(cuid())
+  caseId          String
+  exportId        String
+  export          CaseExport @relation(fields: [exportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  packageSha256   String
+  releasedToId    String
+  releasedById    String
+  reason          String
+  releasedAt      DateTime   @default(now())
+  expiresAt       DateTime
+  withdrawnAt     DateTime?
+  withdrawnById   String?
+  withdrawnReason String?
+
+  @@index([releasedToId, expiresAt])
+  @@index([caseId, releasedAt])
+  @@map("package_release")
+}

@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Criminal Network Analysis System — Prisma Schema
+// Postgres (relational source-of-truth) + Cloudflare R2 (files, ptr only)
+// + Neo4j (graph, not modeled here) + Pinecone (vectors, ptr only via `id`)
+// ============================================================================
+// Design notes (read before extending this file):
+//
+// 1. This is the RELATIONAL source of truth. Neo4j holds the *graph*
+//    projection (nodes/edges) built FROM these rows — we don't model Neo4j
+//    here. Postgres owns durable records; the graph is a queryable view
+//    derived from them, not the other way around.
+//
+// 2. Vectors never live here (§8 of the spec). FaceEmbedding /
+//    CaseNarrativeEmbedding store metadata + `pineconeSyncedAt` only. The
+//    row's own `id` IS the Pinecone vector id — no separate mapping table.
+//
+// 3. Files never live here either (§11). EvidenceFile stores an R2 object
+//    key + sha256 hash + ledger tx id — never bytes.
+//
+// 4. Graph "edge" tables (CallRecord, Transaction, CoOccurrence, ...) are
+//    kept because they are themselves SOURCE DATA (a CDR row, a bank
+//    transaction row) that gets *loaded into* Neo4j — they are not modeled
+//    "just because the graph has an edge type." Each carries the
+//    timestamp + source + confidenceScore the spec calls for on every edge.
+//
+// 5. Deliberately NOT linked, to avoid transitive-linking rubbish:
+//    - Person is never linked directly to Phone/Vehicle/BankAccount as a
+//      hard FK column. That relationship is exactly what `Ownership` (an
+//      edge, itself confidence-scored and revisable) exists to express —
+//      a person "owning" a phone is a claim, not a fact, until an
+//      investigator confirms it. Hardcoding personId onto Phone would
+//      bake in an unconfirmed, un-scored assumption.
+//    - EvidenceFile links to Case (it belongs to an investigation) but NOT
+//      to every entity extracted from it — that provenance already lives
+//      on each edge/candidate row's own `evidenceFileId`/`sourceId`, so we
+//      don't also duplicate it as a many-to-many on EvidenceFile itself.
+//    - AuditLog and LedgerAnchor are intentionally loosely coupled
+//      (resourceType + resourceId as a polymorphic pointer, not a real FK)
+//      because they must be able to reference literally any resource type
+//      in the system, present or future, without a schema migration each
+//      time, and because an audit row must still exist even if the
+//      resource it describes is later deleted.
+//    - FaceEmbedding.policeStationId is intentionally DENORMALIZED (copied
+//      from Case→PoliceStation at write time) per §8.3/§9 — it's what lets
+//      the Pinecone RBAC metadata filter work without a join Pinecone can't
+//      perform. This is the one deliberate exception to "don't duplicate
+//      data," called out explicitly rather than accidental.
+// ============================================================================

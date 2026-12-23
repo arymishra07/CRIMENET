@@ -1,0 +1,221 @@
+// ============================================================================
+// CORE ENTITIES (graph nodes' relational source)
+// Kept deliberately "flat" -- no direct FK to each other. Any relationship
+// between two of these is an explicit, confidence-scored edge below.
+// ============================================================================
+enum PersonStatus {
+  IDENTIFIED
+  UNIDENTIFIED
+}
+
+enum IdentitySource {
+  CONFIRMED // investigator-confirmed identity
+  FIR_INFERRED // named only via NER on a linked FIR narrative
+  MANUAL // named manually by an investigator with no face match
+}
+
+model Person {
+  id             String          @id @default(cuid())
+  fullName       String?
+  aliases        String[]        @default([])
+  dateOfBirth    DateTime?
+  gender         String?
+  isMinor        Boolean         @default(false) // JJ Act s.74 protection trigger
+  status         PersonStatus    @default(UNIDENTIFIED)
+  identitySource IdentitySource?
+  photoR2Key     String? // representative thumbnail, R2 object key
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  caseLinks                    PersonCase[]
+  protectionMarks              PersonProtectionMark[]
+  faceEmbeddings               FaceEmbedding[]
+  ownershipClaims              Ownership[]
+  coOccurrencesAsA             CoOccurrence[]              @relation("CoOccurrencePersonA")
+  coOccurrencesAsB             CoOccurrence[]              @relation("CoOccurrencePersonB")
+  associationsAsA              FamilyOrAssociate[]         @relation("AssociatePersonA")
+  associationsAsB              FamilyOrAssociate[]         @relation("AssociatePersonB")
+  resolutionCandidatesAs       EntityResolutionCandidate[] @relation("CandidatePerson")
+  resolutionCandidatesAsSource EntityResolutionCandidate[] @relation("SourcePerson")
+
+  nameNormalized   String?
+  phoneticKeyLat   String?
+  phoneticKeyIndic String?
+  mergedIntoId     String?
+  mergedInto       Person?  @relation("PersonMergedInto", fields: [mergedIntoId], references: [id])
+  mergedFrom       Person[] @relation("PersonMergedInto")
+
+  mergesAsSource    PersonMerge[]           @relation("MergeSourcePerson")
+  mergesAsTarget    PersonMerge[]           @relation("MergeTargetPerson")
+  rejectedFacePairs RejectedFacePair[]
+  mentions          PersonEvidenceMention[] @relation("MentionPerson")
+  nameReadings      PersonNameReading[]     @relation("ReadingPerson")
+
+  @@index([status])
+  @@index([nameNormalized(ops: raw("gin_trgm_ops"))], type: Gin, map: "person_name_normalized_trgm_idx")
+  @@map("person")
+}
+
+// Phone.number stores E.164 only.
+// IMEI/IMSI history is tracked in PhoneDeviceHistory -- never overwrite.
+model Phone {
+  id        String   @id @default(cuid())
+  number    String   @unique // E.164 or "SENDER:<alphanum>" for SMS senders
+  carrier   String?
+  createdAt DateTime @default(now())
+
+  callsAsCaller   CallRecord[]         @relation("CallerPhone")
+  callsAsCallee   CallRecord[]         @relation("CalleePhone")
+  ownershipClaims Ownership[]
+  deviceHistory   PhoneDeviceHistory[]
+
+  @@map("phone")
+}
+
+// IMEI / IMSI history per phone number. firstSeen/lastSeen updated on each import.
+model PhoneDeviceHistory {
+  id        String   @id @default(cuid())
+  phoneId   String
+  phone     Phone    @relation(fields: [phoneId], references: [id])
+  imei      String
+  imsi      String?
+  firstSeen DateTime
+  lastSeen  DateTime
+  source    String // evidenceFileId or "manual"
+  createdAt DateTime @default(now())
+
+  @@unique([phoneId, imei])
+  @@index([phoneId])
+  @@map("phone_device_history")
+}
+
+// Cell tower lookup table. Populated by CDR import when cell IDs are present.
+model CellTower {
+  id        String   @id @default(cuid())
+  cellId    String
+  lac       String
+  mcc       String   @default("404") // 404/405 for India
+  mnc       String?
+  lat       Float?
+  lng       Float?
+  azimuth   Float?
+  sector    Int?
+  address   String?
+  operator  String?
+  createdAt DateTime @default(now())
+
+  firstCalls CallRecord[] @relation("FirstCellTower")
+  lastCalls  CallRecord[] @relation("LastCellTower")
+
+  @@unique([cellId, lac])
+  @@map("cell_tower")
+}
+
+model Vehicle {
+  id          String   @id @default(cuid())
+  plateNumber String   @unique // normalised Indian format
+  vehicleType String?
+  createdAt   DateTime @default(now())
+
+  ownershipClaims Ownership[]
+
+  @@map("vehicle")
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  accountNumber String
+  bankName      String
+  ifsc          String
+  holderName    String? // statement holder name (from import)
+  createdAt     DateTime @default(now())
+
+  transactionsSent     Transaction[]   @relation("FromAccount")
+  transactionsReceived Transaction[]   @relation("ToAccount")
+  ownershipClaims      Ownership[]
+  paymentHandles       PaymentHandle[]
+
+  @@unique([accountNumber, ifsc])
+  @@map("bank_account")
+}
+
+// UPI Virtual Payment Addresses linked to a bank account.
+model PaymentHandle {
+  id        String      @id @default(cuid())
+  accountId String
+  account   BankAccount @relation(fields: [accountId], references: [id])
+  vpa       String      @unique
+  createdAt DateTime    @default(now())
+
+  @@map("payment_handle")
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  name      String?
+  latitude  Float
+  longitude Float
+  h3Index   String? // resolution ~8-9, for zone aggregation
+  createdAt DateTime @default(now())
+
+  coOccurrences       CoOccurrence[]
+  physicalProximities PhysicalProximity[]
+
+  @@index([h3Index])
+  @@map("location")
+}
+
+model PersonMerge {
+  id             String    @id @default(cuid())
+  sourceId       String
+  sourcePerson   Person    @relation("MergeSourcePerson", fields: [sourceId], references: [id])
+  targetId       String
+  targetPerson   Person    @relation("MergeTargetPerson", fields: [targetId], references: [id])
+  mergedById     String
+  mergedBy       User      @relation(fields: [mergedById], references: [id])
+  reason         String?
+  sourceSnapshot Json
+  mergedAt       DateTime  @default(now())
+  undoneAt       DateTime?
+
+  @@index([targetId])
+  @@index([sourceId])
+  @@map("person_merge")
+}
+
+model PersonEvidenceMention {
+  id             String       @id @default(cuid())
+  personId       String
+  person         Person       @relation("MentionPerson", fields: [personId], references: [id])
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation("MentionEvidence", fields: [evidenceFileId], references: [id])
+  confidence     Float        @default(1.0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([personId, evidenceFileId])
+  @@index([personId])
+  @@index([evidenceFileId])
+  @@map("person_evidence_mention")
+}
+
+/// One place a file named a person, as written there. It stays with the record it was first read
+/// as, also after a merge, so undoing a merge has nothing to move back.
+model PersonNameReading {
+  id             String           @id @default(cuid())
+  personId       String
+  person         Person           @relation("ReadingPerson", fields: [personId], references: [id])
+  evidenceFileId String
+  evidenceFile   EvidenceFile     @relation("ReadingEvidence", fields: [evidenceFileId], references: [id])
+  wording        String
+  /// The part the file's wording gives them: "complainant", "witness", "accused field".
+  label          String
+  /// The role the record was given from this file.
+  role           PersonRoleInCase
+  page           Int?
+  createdAt      DateTime         @default(now())
+
+  @@index([personId])
+  @@index([evidenceFileId])
+  @@map("person_name_reading")
+}

@@ -1,0 +1,119 @@
+// ============================================================================
+// VECTOR-BACKED MODELS — metadata only. `id` IS the Pinecone vector id.
+// Embeddings are stored in Pinecone; Postgres stores metadata and sync state.
+// ============================================================================
+enum FaceMatchStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model FaceEmbedding {
+  id                 String              @id @default(cuid())
+  evidenceFileId     String
+  evidenceFile       EvidenceFile        @relation(fields: [evidenceFileId], references: [id])
+  personId           String? // null until confirmed/created (Module G.3-4)
+  person             Person?             @relation(fields: [personId], references: [id])
+  // denormalized on write from Case→PoliceStation (§8.3/§9) — enables the
+  // Pinecone RBAC metadata filter without a join Pinecone can't do.
+  policeStationId    String
+  boundingBox        Json // { x, y, width, height }
+  detectorConfidence Float
+  engine             String?
+  modelVersion       String?
+  dim                Int?
+  qualityScore       Float?
+  quality            Json?
+  restored           Boolean             @default(false)
+  sourceKind         FaceSourceKind      @default(PHOTO)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  decisionReason     FaceDecisionReason?
+  clusterId          String?
+  cluster            FaceCluster?        @relation(fields: [clusterId], references: [id])
+  status             FaceMatchStatus     @default(PENDING)
+  identitySource     IdentitySource?
+  pineconeSyncedAt   DateTime? // null = "processing" state, honestly surfaced in UI
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  rejectedPairs      RejectedFacePair[]
+
+  @@index([personId])
+  @@index([policeStationId])
+  @@index([status])
+  @@index([clusterId])
+  @@index([pineconeSyncedAt, updatedAt])
+  @@map("face_embedding")
+}
+
+model CaseNarrativeEmbedding {
+  id             String        @id @default(cuid())
+  caseId         String
+  case           Case          @relation(fields: [caseId], references: [id])
+  evidenceFileId String?
+  evidenceFile   EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
+  textSnippet    String
+
+  // Vector specific tracking
+  chunkIndex         Int
+  parentChunkId      String?
+  page               Int?
+  contentHash        String
+  embeddingModel     String
+  embeddingDim       Int
+  startOffset        Int?
+  endOffset          Int?
+  sectionPath        String?
+  recognizedFields   Json? // Extracted label:value mappings that match CanonicalFieldName
+  unrecognizedFields Json? // Extracted label:value mappings that don't map to a known field
+  pineconeSyncedAt   DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([caseId])
+  @@index([evidenceFileId])
+  @@index([pineconeSyncedAt, updatedAt])
+  @@map("case_narrative_embedding")
+}
+
+enum FaceSourceKind {
+  PHOTO
+  VIDEO_FRAME
+  DOC_EMBEDDED
+}
+
+enum FaceDecisionReason {
+  VISUAL_MATCH
+  VISUAL_MISMATCH
+  OTHER_BIOMETRIC
+  CONTEXTUAL
+  POOR_QUALITY
+}
+
+model FaceCluster {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      Case     @relation(fields: [caseId], references: [id])
+  label     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  faceEmbeddings FaceEmbedding[]
+
+  @@index([caseId])
+  @@map("face_cluster")
+}
+
+model RejectedFacePair {
+  id        String        @id @default(cuid())
+  faceId    String
+  face      FaceEmbedding @relation(fields: [faceId], references: [id])
+  personId  String
+  person    Person        @relation(fields: [personId], references: [id])
+  createdAt DateTime      @default(now())
+
+  @@unique([faceId, personId])
+  @@map("rejected_face_pair")
+}
+
+

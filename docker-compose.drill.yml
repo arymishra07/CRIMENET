@@ -1,0 +1,41 @@
+# Throwaway services for scripts/restore-drill.sh, invented data only. Everything is kept inside the containers and
+# is gone when they are removed. Own project name, ports and password: they cannot reach the normal stack's data.
+name: crimenet-drill
+
+x-key: &key ${FIXTURE_PASSWORD:?start this with scripts/restore-drill.sh}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: *key
+    tmpfs: [/var/lib/postgresql/data]
+    ports: ["127.0.0.1::5432"]
+    healthcheck: &database-check
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fixture -d fixture"]
+      interval: 2s
+      retries: 30
+
+  ledger-db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: *key
+    tmpfs: [/var/lib/postgresql/data]
+    ports: ["127.0.0.1::5432"]
+    healthcheck: *database-check
+
+  objectstore:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: ["--port", ":9000", "--region", "us-east-1", "--health", "/health", "posix", "/srv"]
+    environment:
+      ROOT_ACCESS_KEY: fixture
+      ROOT_SECRET_KEY: *key
+    ports: ["127.0.0.1::9000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 2s
+      retries: 30

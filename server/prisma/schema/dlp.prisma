@@ -1,0 +1,157 @@
+// ============================================================================
+// DLP — Data Loss Prevention: viewer tokens, download receipts, budgets,
+// tripwires, activity counters, and registered devices.
+// X2 deterrence and detection layer.
+// ============================================================================
+
+enum BudgetPeriod {
+  DAY
+  WEEK
+}
+
+enum TripwireResourceType {
+  CASE
+  PERSON
+  PHONE
+  BANK_ACCOUNT
+  VEHICLE
+  EVIDENCE_FILE
+}
+
+// Single-use viewer token for tile streaming. Bound to session, IP hash, UA.
+// TTL 60 s. consumed at first tile fetch.
+model ViewerToken {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id], onDelete: Cascade)
+  sessionId      String
+  ipHash         String
+  userAgent      String
+  totalPages     Int          @default(1)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([userId])
+  @@index([evidenceFileId])
+  @@index([expiresAt])
+  @@map("viewer_token")
+}
+
+// Immutable delivery receipt — written after every watermarked download.
+// deliveredSha256 is the sha256 of the WATERMARKED copy, not the original.
+model DownloadReceipt {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id])
+  evidenceFileId  String
+  evidenceFile    EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  grantId         String?
+  deliveredSha256 String
+  watermarkId     String? // HMAC-derived identifier embedded in the copy; null when it carries none
+  sizeBytes       BigInt
+  ledgerAnchorId  String?
+  at              DateTime     @default(now())
+
+  @@index([userId])
+  @@index([evidenceFileId])
+  @@index([at])
+  @@map("download_receipt")
+}
+
+// Rolling per-user download budget counters.
+model DownloadBudget {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period      BudgetPeriod
+  windowStart DateTime // Start of the current budget window
+  filesCount  Int          @default(0)
+  bytesCount  BigInt       @default(0)
+  alertRaised Boolean      @default(false)
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([userId, period])
+  @@index([userId])
+  @@map("download_budget")
+}
+
+// Synthetic decoy resource marker — created ONLY by AUDIT_LOGGER role via API.
+// NEVER seeded automatically. NEVER a real person.
+// Counsel confirmation required before enabling (TRIPWIRES_ENABLED=false default).
+model TripwireRecord {
+  id           String               @id @default(cuid())
+  resourceType TripwireResourceType
+  resourceId   String // ID of the synthetic resource
+  templateName String // Human-readable template name
+  stationId    String
+  station      PoliceStation        @relation(fields: [stationId], references: [id])
+  createdById  String
+  createdBy    User                 @relation("TripwireCreator", fields: [createdById], references: [id])
+  active       Boolean              @default(true)
+  rotateAt     DateTime?
+  createdAt    DateTime             @default(now())
+  hits         TripwireHit[]
+
+  @@unique([resourceType, resourceId])
+  @@index([stationId])
+  @@index([active])
+  @@map("tripwire_record")
+}
+
+// Silent alert record on each tripwire access. Never shown to case owners.
+model TripwireHit {
+  id          String         @id @default(cuid())
+  tripwireId  String
+  tripwire    TripwireRecord @relation(fields: [tripwireId], references: [id])
+  hitByUserId String
+  hitBy       User           @relation("TripwireHitter", fields: [hitByUserId], references: [id])
+  action      String
+  alertId     String? // SecurityAlert id (null if alert creation failed)
+  hitAt       DateTime       @default(now())
+
+  @@index([tripwireId])
+  @@index([hitByUserId])
+  @@map("tripwire_hit")
+}
+
+enum ActivityWindowType {
+  HOUR
+  DAY
+}
+
+// Per-user rolling activity counters for volume and pattern guards.
+model ActivityCounter {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  windowType       ActivityWindowType
+  windowStart      DateTime
+  searches         Int                @default(0)
+  views            Int                @default(0)
+  downloads        Int                @default(0)
+  distinctEntities Int                @default(0)
+  sequentialHits   Int                @default(0) // Incrementing phone/plate pattern detections
+  outsideCaseHits  Int                @default(0) // Blocked outside-case lookups
+  updatedAt        DateTime           @updatedAt
+
+  @@unique([userId, windowType, windowStart])
+  @@index([userId, windowType])
+  @@map("activity_counter")
+}
+
+// WebAuthn credential registered as a trusted device for RESTRICTED access.
+model RegisteredDevice {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique // WebAuthn credential id (base64url)
+  deviceName   String
+  lastSeenAt   DateTime @default(now())
+  registeredAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("registered_device")
+}

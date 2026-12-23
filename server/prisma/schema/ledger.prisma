@@ -1,0 +1,117 @@
+// ============================================================================
+// BLOCKCHAIN / LEDGER — hashes and access-control transactions only.
+// Raw personal data never touches this table (Module I closing note).
+//
+// NOTE: The actual cryptographic chain lives in the LEDGER SERVICE's own
+// dedicated Postgres database (ledger_entry, ledger_checkpoint tables).
+// This schema stores the ledger_entry.seq reference back into the app DB
+// so the app can look up a proof without a round-trip to the ledger service.
+// ============================================================================
+
+// App-side reference to an entry in the ledger service chain.
+// Stores only the metadata needed to request a proof; never stores hashes or
+// chain state (those live exclusively in the ledger service database).
+model LedgerAnchor {
+  id            String   @id @default(cuid())
+  ledgerSeq     BigInt? // seq from ledger_entry in ledger-service db
+  ledgerEntryId String? // UUID id from ledger_entry.id
+  resourceType  String // e.g. "EvidenceFile", "AuditLog", "WarrantRequest"
+  resourceId    String? // null for batch/snapshot anchors
+  anchorType    String // EVIDENCE_HASH | AUDIT_BATCH | GRAPH_SNAPSHOT | WARRANT_GRANT | WARRANT_REVOKE | ARTIFACT_HASH | ER_DECISION | EXPORT_MANIFEST
+  anchoredAt    DateTime @default(now())
+
+  warrantRequests WarrantRequest[]
+
+  @@index([resourceType, resourceId])
+  @@map("ledger_anchor")
+}
+
+// ============================================================================
+// WARRANT WORKFLOW — two-step approval for sensitive cross-station operations.
+// Warrants are anchored to the ledger service on approval/revocation.
+// ============================================================================
+enum WarrantResource {
+  FACE_SEARCH_CROSS_STATION
+  BULK_FINANCIAL_ACCESS
+  CROSS_STATION_ENTITY_RESOLUTION
+  CROSS_CASE_ER
+  TOWER_DUMP
+  SENSITIVE_PERSON_PROFILE
+  EXPORT_CASE_DATA
+}
+
+enum WarrantStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+  EXPIRED
+}
+
+// WarrantRequest: the server-side workflow record.
+// Ledger anchoring happens AFTER approval — the ledger entry ref is stored in
+// ledgerAnchorId once the warrant grant is anchored.
+model WarrantRequest {
+  id                  String          @id @default(cuid())
+  caseId              String
+  case                Case            @relation(fields: [caseId], references: [id])
+  resource            WarrantResource
+  requestedById       String
+  requestedBy         User            @relation("WarrantRequester", fields: [requestedById], references: [id])
+  legalBasis          String // Statutory provision or court order text
+  orderReference      String? // Court order number
+  orderEvidenceFileId String? // FK to an uploaded court order file
+  orderEvidenceFile   EvidenceFile?   @relation(fields: [orderEvidenceFileId], references: [id])
+  status              WarrantStatus   @default(PENDING)
+  // First approver
+  approvedById        String?
+  approvedBy          User?           @relation("WarrantApprover1", fields: [approvedById], references: [id])
+  approvedAt          DateTime?
+  // Second approver (RESTRICTED cases)
+  approvedBy2Id       String?
+  approvedBy2         User?           @relation("WarrantApprover2", fields: [approvedBy2Id], references: [id])
+  approvedBy2At       DateTime?
+  // Revocation
+  revokedById         String?
+  revokedBy           User?           @relation("WarrantRevoker", fields: [revokedById], references: [id])
+  revokedAt           DateTime?
+  revokedReason       String?
+  expiresAt           DateTime?
+  // Ledger reference (populated after anchoring)
+  ledgerAnchorId      String?
+  ledgerAnchor        LedgerAnchor?   @relation(fields: [ledgerAnchorId], references: [id])
+  createdAt           DateTime        @default(now())
+
+  warrantAccess WarrantAccess? @relation("WarrantAccessRequest")
+
+  @@index([caseId])
+  @@index([requestedById])
+  @@index([status])
+  @@map("warrant_request")
+}
+
+// WarrantAccess: compact status cache used for fast warrant enforcement.
+// The cryptographic proof lives in the ledger service. Fetch a proof via
+// GET /api/ledger/proof/:ledgerEntryId when audit-level verification is needed.
+model WarrantAccess {
+  id             String          @id @default(cuid())
+  caseId         String
+  case           Case            @relation(fields: [caseId], references: [id])
+  resource       WarrantResource
+  grantedToId    String
+  grantedTo      User            @relation("WarrantGrantedTo", fields: [grantedToId], references: [id])
+  warrantReqId   String?         @unique
+  warrantRequest WarrantRequest? @relation("WarrantAccessRequest", fields: [warrantReqId], references: [id])
+  status         WarrantStatus   @default(APPROVED)
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  grantedAt      DateTime        @default(now())
+  // The ledger service's own id for this grant: the only id its revoke route accepts.
+  ledgerGrantId   String?
+  // Unset on a revoked row until the ledger has confirmed the revocation.
+  ledgerRevokedAt DateTime?
+
+  @@index([caseId])
+  @@index([grantedToId])
+  @@map("warrant_access")
+}

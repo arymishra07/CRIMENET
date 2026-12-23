@@ -1,0 +1,23 @@
+// ============================================================================
+// GEOSPATIAL — cached, recomputed on schedule (Module H)
+// ============================================================================
+enum RiskBand {
+  GREEN
+  AMBER
+  RED
+}
+
+model CrimeZoneScore {
+  id          String   @id @default(cuid())
+  h3Index     String
+  offenseType String? // null = aggregate across all offense types
+  stationKey  String   @default("ALL") // police station id, or 'ALL' for every station together
+  offenseKey  String // non-null equivalent for unique constraint (e.g. 'ALL' for aggregate)
+  riskScore   Float // normalized 0-1
+  band        RiskBand
+  computedAt  DateTime @default(now())
+
+  @@unique([h3Index, offenseKey, stationKey])
+  @@index([band])
+  @@map("crime_zone_score")
+}

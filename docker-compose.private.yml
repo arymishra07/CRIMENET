@@ -1,0 +1,316 @@
+# An agency's own installation on one server. Separate from docker-compose.yml, which is for a demo on one computer.
+#   docker compose -f docker-compose.private.yml --env-file .env.private up -d --wait
+# README-DEPLOY.md, "Private installation", says how to make .env.private and what has to be in place first. Compose
+# stops when a value marked `:?` is missing, and the server stops when the private profile is not complete.
+# Nobody has run this whole file with real data, a real scanner or a real identity provider.
+name: crimenet-private
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  # No way out of this network. Only the web app and the server are on a second one.
+  networks: [inside]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "10" }
+
+x-server-env: &server-env
+  NODE_ENV: production
+  DEPLOYMENT_PROFILE: private
+  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: NONE
+  EGRESS_MODE: restricted
+  REQUIRE_MFA: "true"
+  AUTH_DEV_LOGIN: "false"
+  ALLOW_UNSCANNED_FILES: "false"
+  CLAMAV_IS_STAND_IN: "false"
+  INNGEST_DEV: "false"
+  TRUST_PROXY: "true"
+  VECTOR_STORE: pgvector
+  PORT: "4000"
+  CLIENT_URL: https://${PUBLIC_HOST:?the name officers type into the browser}
+  BETTER_AUTH_URL: https://${PUBLIC_HOST}
+  CORS_ORIGINS: https://${PUBLIC_HOST}
+  CLAMAV_HOST: ${CLAMAV_HOST:?a ClamAV server inside the network, port 3310}
+  # With separate accounts (docs/direct-access.md) the application signs in as crimenet_app, else as the owner of the database.
+  DATABASE_URL: postgresql://${APP_DB_PASSWORD:+crimenet_app:}${APP_DB_PASSWORD:-crimenet:${POSTGRES_PASSWORD:?}}@postgres:5432/crimenet
+  DIRECT_URL: postgresql://crimenet:${POSTGRES_PASSWORD}@postgres:5432/crimenet
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USER: neo4j
+  S3_ENDPOINT: http://objectstore:9000
+  S3_FORCE_PATH_STYLE: "true"
+  S3_REGION: us-east-1
+  LEDGER_SERVICE_URL: http://ledger-service:3002
+  NER_SERVICE_URL: http://ner-service:8000
+  FACE_RECOGNITION_SERVICE_URL: http://face-recognition-service:8000
+  DOCUMENT_ANALYSIS_SERVICE_URL: http://document-analysis-service:8000
+  INNGEST_BASE_URL: http://inngest:8288
+  INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:?openssl rand -hex 32}
+  INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:?openssl rand -hex 32}
+  EGRESS_ALLOWLIST: objectstore,ledger-service,ner-service,face-recognition-service,document-analysis-service,inngest,${EGRESS_ALLOWLIST:-}
+  IN_BOUNDARY_HOSTS: postgres,neo4j,objectstore,ledger-service,ner-service,face-recognition-service,document-analysis-service,inngest,${CLAMAV_HOST},${IN_BOUNDARY_HOSTS:-}
+
+services:
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_USER: crimenet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: crimenet
+      SEPARATE_ACCOUNTS: ${APP_DB_PASSWORD:+yes}
+    # Writes who signs in, from where, and who changes tables or accounts to files that the recorder reads. No values of the application's queries.
+    command:
+      - sh
+      - -c
+      - |
+        install -d -o postgres -g postgres -m 755 /pglog || exit 1
+        # This image asks nobody inside its own container for a password, so there any account could be used by anybody.
+        if [ -n "$$SEPARATE_ACCOUNTS" ]; then
+          printf '%s\n' 'local all all scram-sha-256' 'host all all all scram-sha-256' > /etc/postgresql-password.conf
+          set -- -c hba_file=/etc/postgresql-password.conf
+        fi
+        exec docker-entrypoint.sh postgres "$$@" \
+          -c logging_collector=on -c log_destination=jsonlog -c log_directory=/pglog -c log_filename=postgres-%Y-%m-%d.log \
+          -c log_file_mode=0644 -c log_timezone=UTC -c log_connections=on -c log_disconnections=on -c log_statement=ddl \
+          -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c log_error_verbosity=terse -c log_min_error_statement=panic
+    volumes: ["pgdata:/var/lib/postgresql/data", "pglog:/pglog"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crimenet -d crimenet"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ledger-db:
+    <<: *service
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: ledger
+      # A password of its own: who can change the main database must not be able to change the ledger with it.
+      POSTGRES_PASSWORD: ${LEDGER_DB_PASSWORD:?openssl rand -hex 32}
+      POSTGRES_DB: ledger
+    volumes: ["ledgerdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  neo4j:
+    <<: *service
+    image: neo4j:5-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?}
+      # No NEO4J_PLUGINS: that would download. The two plugin files have to be in the volume before the first start.
+      NEO4J_dbms_usage__report_enabled: "false"
+      NEO4J_dbms_security_procedures_unrestricted: gds.*
+      NEO4J_dbms_security_procedures_allowlist: gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.louvain.stream,gds.louvain.stats,gds.eigenvector.stream,gds.graph.project,gds.graph.drop,gds.util.asNode,apoc.merge.node
+    volumes: ["neo4jdata:/data", "neo4jplugins:/plugins"]
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      start_period: 40s
+      retries: 30
+
+  objectstore:
+    <<: *service
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: ["--port", ":9000", "--region", "us-east-1", "--health", "/health", "--iam-dir", "/iam", "--access-log", "/log/s3.log", "--admin-access-log", "/log/admin.log", "posix", "/data"]
+    environment:
+      # The root key is for set-up only. Without separate accounts everybody uses it.
+      ROOT_ACCESS_KEY: ${S3_ROOT_ACCESS_KEY_ID:-${S3_ACCESS_KEY_ID:?}}
+      ROOT_SECRET_KEY: ${S3_ROOT_SECRET_ACCESS_KEY:-${S3_SECRET_ACCESS_KEY:?}}
+    volumes: ["objectdata:/data", "objectaccounts:/iam", "objectlog:/log"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Not the development mode of docker-compose.yml: it asks for the two keys and keeps its state in a volume.
+  inngest:
+    <<: *service
+    image: inngest/inngest:v1.56.0@sha256:b8c1be6ba7fcf4a7ef0c10a5fc2b26797807c02f1884be64ba378fd5b159308d
+    command: ["inngest", "start", "--no-ui", "--sqlite-dir", "/data", "--poll-interval", "60", "-u", "http://server:4000/api/inngest"]
+    environment:
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
+      DO_NOT_TRACK: "1"
+    volumes: ["inngestdata:/data"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8288 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ledger-service:
+    <<: *service
+    build: ./ledger-service
+    # A version of its own for every release, so that the one before can be started again.
+    image: crimenet/ledger:${CRIMENET_VERSION:?for example the date and commit of this release}
+    environment:
+      NODE_ENV: production
+      LEDGER_DATABASE_URL: postgresql://ledger:${LEDGER_DB_PASSWORD}@ledger-db:5432/ledger
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?}
+      INTERNAL_SERVICE_KEY_PREVIOUS: ${INTERNAL_SERVICE_KEY_PREVIOUS:-}
+      ALLOWED_ORIGIN: http://server:4000
+      LEDGER_KEY_FILE: /run/secrets/ledger_signing_key
+      LEDGER_KEY_ID: ${LEDGER_KEY_ID:?a name for this signing key, for example its date}
+      LEDGER_EXTERNAL: none
+    secrets: [ledger_signing_key]
+    depends_on:
+      ledger-db: { condition: service_healthy }
+
+  ner-service:
+    <<: *service
+    build: ./ner-service
+    image: crimenet/ner:${CRIMENET_VERSION}
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      INTERNAL_SERVICE_KEY_PREVIOUS: ${INTERNAL_SERVICE_KEY_PREVIOUS:-}
+      AADHAAR_MATCH_KEY: ${AADHAAR_MATCH_KEY:-}
+      # The models have to be in the volume before the first start.
+      HF_HUB_OFFLINE: "1"
+    volumes: ["nermodels:/models"]
+
+  face-recognition-service:
+    <<: *service
+    build: ./face-recognition-service
+    image: crimenet/face:${CRIMENET_VERSION}
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      INTERNAL_SERVICE_KEY_PREVIOUS: ${INTERNAL_SERVICE_KEY_PREVIOUS:-}
+      FACE_MATCH_ENGINE: opencv_sface
+      FACE_MODEL_LICENSE_ACK: "false"
+      FACE_RESTORE: "off"
+
+  document-analysis-service:
+    <<: *service
+    build: ./document-analysis-service
+    image: crimenet/documents:${CRIMENET_VERSION}
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      INTERNAL_SERVICE_KEY_PREVIOUS: ${INTERNAL_SERVICE_KEY_PREVIOUS:-}
+      S3_ENDPOINT: http://objectstore:9000
+      S3_REGION: us-east-1
+      # An account that only reads, where there are separate accounts.
+      S3_ACCESS_KEY_ID: ${S3_DOCUMENTS_ACCESS_KEY_ID:-${S3_ACCESS_KEY_ID}}
+      S3_SECRET_ACCESS_KEY: ${S3_DOCUMENTS_SECRET_ACCESS_KEY:-${S3_SECRET_ACCESS_KEY}}
+      S3_BUCKET: ${S3_BUCKET:-crimenet-evidence}
+      SIGNATURE_TRUST_DIR: /trust
+    volumes: ["${SIGNATURE_TRUST_FOLDER:-./document-analysis-service/trust}:/trust:ro"]
+
+  # Runs once and before the server: checks the settings, then migrations, graph constraints, the evidence bucket.
+  setup:
+    <<: *service
+    restart: "no"
+    build: { context: ./server, target: tools }
+    image: crimenet/server-tools:${CRIMENET_VERSION}
+    env_file: .env.private
+    environment: *server-env
+    command: ["bun", "run", "scripts/setup-stack.ts"]
+    networks: [inside, edge]
+    depends_on:
+      postgres: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
+      objectstore: { condition: service_healthy }
+
+  # On the second network for the identity provider and the virus scanner. What it may reach there is for the
+  # firewall of this machine. Its port is not published: browsers reach it through the web app.
+  server:
+    <<: *service
+    build: { context: ./server, target: runtime }
+    image: crimenet/server:${CRIMENET_VERSION}
+    env_file: .env.private
+    environment:
+      <<: *server-env
+      # The application never needs the accounts of the set-up, the recorder or the other services.
+      DIRECT_URL: ""
+      POSTGRES_PASSWORD: ""
+      APP_DB_PASSWORD: ""
+      MIGRATION_DB_PASSWORD: ""
+      RECORDER_DB_PASSWORD: ""
+      BACKUP_DB_PASSWORD: ""
+      S3_ROOT_ACCESS_KEY_ID: ""
+      S3_ROOT_SECRET_ACCESS_KEY: ""
+      S3_DOCUMENTS_ACCESS_KEY_ID: ""
+      S3_DOCUMENTS_SECRET_ACCESS_KEY: ""
+      S3_BACKUP_ACCESS_KEY_ID: ""
+      S3_BACKUP_SECRET_ACCESS_KEY: ""
+    networks: [inside, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      ledger-service: { condition: service_healthy }
+      inngest: { condition: service_healthy }
+      ner-service: { condition: service_healthy }
+      face-recognition-service: { condition: service_healthy }
+      document-analysis-service: { condition: service_healthy }
+
+  # Reads the logs of the database and the file store and keeps who changed something there directly. Holds no key of the store.
+  record-collector:
+    <<: *service
+    image: crimenet/server:${CRIMENET_VERSION}
+    pull_policy: never
+    command: ["src/direct-access/collector/run.ts"]
+    environment:
+      RECORDER_DATABASE_URL: postgresql://${RECORDER_DB_PASSWORD:+crimenet_recorder:}${RECORDER_DB_PASSWORD:-crimenet:${POSTGRES_PASSWORD}}@postgres:5432/crimenet
+      STORE_LOG_FOLDER: /store-log
+      DATABASE_LOG_FOLDER: /database-log
+      S3_ENDPOINT: http://objectstore:9000
+      S3_BUCKET: ${S3_BUCKET:-crimenet-evidence}
+      # Off unless set: tls://host:port of a second machine that is named in IN_BOUNDARY_HOSTS. This service is on the inner
+      # network only, so it reaches that machine after the operator has put it on a network that leads there.
+      RECORDS_FORWARD_TO: ${RECORDS_FORWARD_TO:-}
+      IN_BOUNDARY_HOSTS: ${IN_BOUNDARY_HOSTS:-}
+    volumes:
+      - objectlog:/store-log:ro
+      - pglog:/database-log:ro
+    read_only: true
+    # It says itself every minute that it runs; the readiness page shows when it stops.
+    healthcheck:
+      disable: true
+    depends_on:
+      server:
+        condition: service_healthy
+
+  client:
+    <<: *service
+    build:
+      context: ./client
+      args:
+        BACKEND_URL: http://server:4000
+        NEXT_PUBLIC_APP_URL: https://${PUBLIC_HOST}
+    image: crimenet/client:${CRIMENET_VERSION}
+    environment:
+      BACKEND_URL: http://server:4000
+      BETTER_AUTH_COOKIE_PREFIX: ${BETTER_AUTH_COOKIE_PREFIX:-crimenet}
+    networks: [inside, edge]
+    # For the reverse proxy with TLS on this machine, and nobody else.
+    ports: ["127.0.0.1:${CLIENT_PORT:-3000}:3000"]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    depends_on:
+      server: { condition: service_healthy }
+
+secrets:
+  ledger_signing_key:
+    file: ${LEDGER_SIGNING_KEY_FILE:?path of the ledger's signing key, 64 hex characters}
+
+networks:
+  inside:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  ledgerdata:
+  neo4jdata:
+  neo4jplugins:
+  objectdata:
+  objectaccounts:
+  objectlog:
+  pglog:
+  nermodels:
+  inngestdata:

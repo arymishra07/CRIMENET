@@ -1,0 +1,19 @@
+{
+  "about": "What the demo should end with. Only check.ts reads this file.",
+  "comparisons": {
+    "r17-before-origin": { "outcome": "UNVERIFIED", "difference": "INR 60,000.00" },
+    "r17-reply": { "outcome": "CONTRADICTED", "difference": "INR 60,000.00" },
+    "r17-payment": { "outcome": "INCONCLUSIVE", "difference": "INR 60,000.00" },
+    "match": { "outcome": "SUPPORTED", "difference": "INR 0.00" }
+  },
+  "uploads": { "CLEAN": 7, "SCAN_UNAVAILABLE": 1, "ERROR": 1 },
+  "lockedFile": { "viewer": 409, "comparison": 409, "findings": 0 },
+  "signature": { "bytes": "INTACT", "coverage": "WHOLE_FILE", "changes": "NONE", "trust": "TRUSTED", "signerAuthority": "NOT_ESTABLISHED" },
+  "decision": { "status": 201, "staleStatus": 409, "outcomeAfter": "CONTRADICTED", "reviews": 1 },
+  "contest": {
+    "status": 201, "answer": "RESULT_STANDS", "because": "2 + 2 = 4, not 5. Worked out again, the rule still says that the values agree.",
+    "own": 403, "secondOfficer": "REFUSED", "again": 200, "outcomeAfter": "SUPPORTED"
+  },
+  "exportWithLockedFiles": 409,
+  "report": { "filesListed": 7, "findings": 5, "withDecision": 2 }
+}

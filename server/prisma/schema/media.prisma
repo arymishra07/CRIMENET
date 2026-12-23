@@ -1,0 +1,98 @@
+// ============================================================================
+// RECORDINGS -- what was read from an MP4 or WAV, and what officers wrote down about it. The original is
+// never changed. Readings, corrections and decisions are only ever added; the database refuses a change.
+// ============================================================================
+
+enum MediaLinkDecision {
+  CONFIRMED
+  REJECTED
+}
+
+/// What one version of the reader found in the file: tracks, time stamps, clocks as they stand in it.
+model MediaReading {
+  id             String   @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  readerVersion  String // the same reader on the same bytes finds the same, so once is enough
+  report         Json // see evidence/media/media-report.ts
+  createdAt      DateTime @default(now())
+
+  evidenceFile EvidenceFile     @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  frames       MediaFrame[]
+  links        MediaFrameLink[]
+
+  @@unique([evidenceFileId, readerVersion])
+  @@unique([id, evidenceFileId, caseId])
+  @@map("media_reading")
+}
+
+/// One frame of a video that pictures are compared with. The bits describe the whole picture, not a face.
+model MediaFrame {
+  readingId String
+  pts       BigInt // presentation time stamp, in the time base of the track
+  hash      String
+  detail    Int // how many of 16 fields hold any detail; few means a plain picture such as a title card
+
+  reading MediaReading @relation(fields: [readingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([readingId, pts])
+  @@map("media_frame")
+}
+
+/// An officer's statement about the real time of a recording. It stands beside the clock in the file.
+model MediaClockCorrection {
+  id             String   @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  startsAt       DateTime // the moment of presentation time zero, in UTC
+  enteredAs      String // as it was given, with its offset
+  source         String // what it rests on, such as a seizure memo
+  reason         String
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([evidenceFileId])
+  @@map("media_clock_correction")
+}
+
+/// A picture that looks like a frame of a video. A candidate until an officer decides.
+model MediaFrameLink {
+  id             String   @id @default(cuid())
+  caseId         String
+  pictureId      String
+  videoId        String
+  readingId      String
+  pts            BigInt // the closest of the compared frames
+  distance       Int // of 256 bits; not a probability
+  matchingFrames Int
+  firstPts       BigInt
+  lastPts        BigInt
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  picture EvidenceFile      @relation("LinkedPicture", fields: [pictureId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  video   EvidenceFile      @relation("LinkedVideo", fields: [videoId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  reading MediaReading      @relation(fields: [readingId, videoId, caseId], references: [id, evidenceFileId, caseId], onDelete: Restrict, onUpdate: Restrict)
+  reviews MediaLinkReview[]
+
+  @@unique([pictureId, videoId])
+  @@index([videoId])
+  @@map("media_frame_link")
+}
+
+/// The newest decision counts; earlier ones stay readable.
+model MediaLinkReview {
+  id           String            @id @default(cuid())
+  linkId       String
+  decision     MediaLinkDecision
+  reason       String
+  reviewedById String
+  createdAt    DateTime          @default(now())
+
+  link MediaFrameLink @relation(fields: [linkId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([linkId, createdAt])
+  @@map("media_link_review")
+}

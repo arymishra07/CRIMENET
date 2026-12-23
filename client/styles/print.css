@@ -1,0 +1,221 @@
+/**
+ * CrimeNet Court-Ready Print Stylesheet
+ * Standardized for judicial submissions, Section 65B compliance certificates,
+ * and law enforcement evidence dossiers.
+ */
+
+@media screen {
+  .print-only {
+    display: none !important;
+  }
+}
+
+@media print {
+  /* ==========================================================================
+     1. Page Setup & Color Scheme
+     ========================================================================== */
+  @page {
+    size: A4 portrait;
+    margin: 20mm 15mm 20mm 15mm;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.45 !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Times New Roman", Times, serif !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  /* ==========================================================================
+     2. Hide Non-Print Elements (Nav, Sidebar, Modals, Controls)
+     ========================================================================== */
+  nav,
+  aside,
+  header:not(.print-running-header):not(.print-court-header),
+  footer:not(.print-running-footer):not(.print-court-footer),
+  [data-sidebar],
+  .sidebar,
+  .nav-rail,
+  .command-bar,
+  .no-print,
+  [data-no-print="true"],
+  button:not(.print-allow),
+  [role="button"]:not(.print-allow),
+  [role="dialog"]:not(.print-allow),
+  .toaster,
+  [data-sonner-toaster],
+  input[type="button"],
+  input[type="submit"],
+  .fixed:not(.print-running-header):not(.print-running-footer),
+  .sticky {
+    display: none !important;
+  }
+
+  /* Force display of print-only sections */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Reset main scroll and overflow containers */
+  main,
+  .overflow-hidden,
+  .overflow-y-auto,
+  .overflow-x-auto {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    position: static !important;
+    width: 100% !important;
+  }
+
+  /* ==========================================================================
+     3. Running Headers & Footers (Repeat on Each Printed Page)
+     ========================================================================== */
+  .print-running-header {
+    display: block !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 16mm;
+    border-bottom: 1.5pt solid #000000;
+    padding-bottom: 2mm;
+    background-color: #ffffff !important;
+    z-index: 9999;
+  }
+
+  .print-running-footer {
+    display: block !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 14mm;
+    border-top: 1pt solid #000000;
+    padding-top: 2mm;
+    background-color: #ffffff !important;
+    z-index: 9999;
+    font-size: 8pt !important;
+  }
+
+  /* Content area spacing to prevent collision with repeating header/footer */
+  .print-document-container {
+    margin-top: 22mm !important;
+    margin-bottom: 18mm !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  /* ==========================================================================
+     4. Page Break Rules
+     ========================================================================== */
+  .page-break-before,
+  .print-break-before {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  .page-break-after,
+  .print-break-after {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .avoid-page-break,
+  .print-avoid-break,
+  tr,
+  td,
+  th,
+  figure,
+  blockquote,
+  .stat-card,
+  [data-print-card] {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    break-inside: avoid !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  p, li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* ==========================================================================
+     5. Court Document Typography & Table Formatting
+     ========================================================================== */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 3mm !important;
+    margin-bottom: 3mm !important;
+  }
+
+  th {
+    border-top: 1.5pt solid #000000 !important;
+    border-bottom: 1.5pt solid #000000 !important;
+    border-left: 0.5pt solid #666666 !important;
+    border-right: 0.5pt solid #666666 !important;
+    padding: 4pt 6pt !important;
+    font-weight: bold !important;
+    text-align: left !important;
+    font-size: 9pt !important;
+    text-transform: uppercase !important;
+    background-color: #f0f0f0 !important;
+  }
+
+  td {
+    border-bottom: 0.5pt solid #cccccc !important;
+    border-left: 0.5pt solid #eeeeee !important;
+    border-right: 0.5pt solid #eeeeee !important;
+    padding: 4pt 6pt !important;
+    font-size: 9pt !important;
+    vertical-align: top !important;
+  }
+
+  code, pre, .font-mono {
+    font-family: "Courier New", Courier, monospace !important;
+    font-size: 8.5pt !important;
+    letter-spacing: -0.02em;
+  }
+
+  .print-hash-badge {
+    display: inline-block;
+    border: 0.5pt solid #000000 !important;
+    padding: 1pt 3pt !important;
+    font-family: monospace !important;
+    font-size: 7.5pt !important;
+  }
+
+  .print-seal-block {
+    margin-top: 10mm;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    border: 1pt dashed #666666;
+    padding: 4mm;
+  }
+}

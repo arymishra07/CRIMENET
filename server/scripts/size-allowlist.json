@@ -1,0 +1,17 @@
+[
+  {
+    "path": "client/components/ui/sidebar.tsx",
+    "reason": "Vendored shadcn/ui component - not our code, do not modify",
+    "expires-at-prompt": "permanent"
+  },
+  {
+    "path": "client/lib/api/generated-types.ts",
+    "reason": "Generated types from OpenAPI schema - expected to be large",
+    "expires-at-prompt": "permanent"
+  },
+  {
+    "path": "server/src/openapi/registry.ts",
+    "reason": "OpenAPI registry definitions inherently exceed size limits.",
+    "expires-at-prompt": "Never"
+  }
+]

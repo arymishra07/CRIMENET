@@ -1,0 +1,32 @@
+# Only rules on metrics the server really sets, see docs/runbooks/monitoring.md. Not loaded into a real Prometheus yet.
+groups:
+  - name: crimenet-alerts
+    rules:
+      - alert: ChainVerifyFailed
+        expr: audit_chain_verification_status == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Audit chain verification failed! Ledger integrity compromised."
+      - alert: JobsOverdue
+        expr: crimenet_work{what="job_overdue_seconds"} > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A job has been waiting for more than 15 minutes, see runbook queue-stuck."
+      - alert: JobsNotHandedOver
+        expr: crimenet_work{what="job_not_sent",state="FAILED"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A job was given up and is not tried again, see runbook queue-stuck."
+      - alert: WorkUnknown
+        expr: crimenet_work_known == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The server cannot count its work: the database does not answer."

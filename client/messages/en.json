@@ -1,0 +1,58 @@
+{
+  "Common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "undo": "Undo",
+    "search": "Search",
+    "filter": "Filter",
+    "download": "Download",
+    "verify": "Verify",
+    "case": "Case",
+    "date": "Date",
+    "status": "Status",
+    "offline": "You are currently offline. Some features may be unavailable.",
+    "errorBoundary": "An error occurred. Please try again."
+  },
+  "Review": {
+    "entityResolution": "Entity Resolution Review",
+    "faceReview": "Face Review",
+    "graphApproval": "Graph Write Approval",
+    "sideBySide": "Side-by-Side Comparison",
+    "probe": "Probe",
+    "candidate": "Candidate",
+    "quality": "Quality",
+    "uncalibrated": "UNCALIBRATED",
+    "investigativeLeadOnly": "Investigative Lead Only",
+    "mergeHistory": "Merge History"
+  },
+  "AgentChat": {
+    "ask": "Ask about this case",
+    "saveAsFact": "Save as Note/Fact",
+    "notFoundInEvidence": "Not found in evidence",
+    "proposed": "PROPOSED",
+    "typeMessage": "Type your message..."
+  },
+  "CDR": {
+    "title": "Phone records",
+    "towerDump": "Tower Dump",
+    "imeiImsiSwap": "IMEI/IMSI Swap Timeline",
+    "commonNumbers": "Common Numbers",
+    "coverageArea": "Coverage Area",
+    "heatmap": "Heatmap"
+  },
+  "Money": {
+    "title": "Money trail",
+    "muleScore": "Mule Score",
+    "upiGraph": "UPI Handle Graph",
+    "watchList": "Watch List"
+  },
+  "Export": {
+    "title": "Export Package",
+    "request": "Request Export",
+    "approve": "Approve Export",
+    "verifySigned": "Verify Signed Package",
+    "progress": "Export Progress"
+  }
+}

@@ -1,0 +1,27 @@
+// ============================================================================
+// IMPORT PROFILES -- user-saved / system-provided column mapping profiles
+// for CDR and bank statement files. Profiles are per-station or global.
+// ============================================================================
+enum ImportFileType {
+  CDR
+  BANK_STATEMENT
+}
+
+model ImportProfile {
+  id          String         @id @default(cuid())
+  stationId   String? // null = global (system-provided)
+  station     PoliceStation? @relation(fields: [stationId], references: [id])
+  name        String
+  fileType    ImportFileType
+  headerMap   Json // { normalisedHeader: logicalField }
+  dateFormat  String // e.g. "dd/MM/yyyy HH:mm:ss"
+  delimiter   String? // null = auto-detect
+  encoding    String? // null = auto-detect
+  fingerprint String[]       @default([]) // canonical header tokens for auto-match
+  createdById String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([stationId, name, fileType])
+  @@map("import_profile")
+}

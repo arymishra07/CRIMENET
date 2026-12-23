@@ -1,0 +1,7 @@
+# Files executed inside Linux containers keep LF endings.
+*.sh text eol=lf
+Makefile text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+# Evidence of the open case: every byte stays as it was published.
+server/scripts/dev/open-case/files/** -text -whitespace

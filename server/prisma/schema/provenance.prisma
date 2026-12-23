@@ -1,0 +1,293 @@
+// ============================================================================
+// PROVENANCE -- what was read, by what, and what follows from it. Append-only: the database refuses
+// a change or removal in every table here, and every reference stays inside one case.
+//
+//   evidence version -> observation -> claim -> finding -> review
+//
+// A run makes observations, claims, findings and links in one step. A newer run on the same topic
+// replaces it; the old one stays readable. See docs/implementation/M08.md.
+// ============================================================================
+
+/// How the work itself went. It says nothing about the case.
+enum CheckRunStatus {
+  COMPLETED
+  ERROR
+}
+
+/// What a finished check says, within its scope. Never a verdict on a person.
+enum FindingOutcome {
+  SUPPORTED
+  CONTRADICTED
+  INCONCLUSIVE
+  UNVERIFIED
+  NOT_APPLICABLE
+}
+
+/// SUBJECT is what was checked; the other sources speak for it, against it, or only belong to the picture.
+enum FindingSourceRole {
+  SUBJECT
+  SUPPORTS
+  CONTRADICTS
+  CONTEXT
+}
+
+/// Only the first two make files one source.
+enum SourceRelationshipKind {
+  DERIVED_FROM
+  DUPLICATE_OF
+  CITES
+  SUPPORTS
+  CONTRADICTS
+}
+
+enum ReviewDecision {
+  ACCEPTED
+  DISMISSED
+  NEEDS_MORE
+}
+
+enum SecondAnswer {
+  CONFIRMED
+  REFUSED
+}
+
+/// The exact bytes a reader was given. Every set of bytes is its own evidence file with its own scan and
+/// receipt, so the id is the file's id. A corrected copy is the next version of the same document.
+model EvidenceVersion {
+  id         String   @id
+  caseId     String
+  sha256     String
+  documentId String // the id of version 1
+  version    Int
+  recordedAt DateTime @default(now())
+
+  // The hash is part of the reference: the fingerprint of a file with a version cannot change any more.
+  evidenceFile EvidenceFile         @relation(fields: [id, caseId, sha256], references: [id, caseId, sha256Hash], onDelete: Restrict, onUpdate: Restrict)
+  document     EvidenceVersion      @relation("DocumentVersions", fields: [documentId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  versions     EvidenceVersion[]    @relation("DocumentVersions")
+  readBy       CheckRunInput[]
+  linksFrom    SourceRelationship[] @relation("LinkFrom")
+  linksTo      SourceRelationship[] @relation("LinkTo")
+
+  @@unique([id, caseId, sha256])
+  @@unique([id, caseId])
+  @@unique([documentId, version])
+  @@index([caseId])
+  @@map("evidence_version")
+}
+
+model CheckRun {
+  id            String         @id @default(cuid())
+  caseId        String
+  case          Case           @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  topic         String // what the run answers, such as "read:<file>"; a newer run on it replaces this one
+  version       Int? // place among the completed runs of the topic; a failed run has none
+  inputKey      String // same input, method and versions: same key, and so the same record
+  method        String
+  methodVersion String // of the parser, model or rule set
+  policyVersion String?
+  status        CheckRunStatus
+  error         String? // why it failed, without case text
+  startedById   String? // null: the server's own work
+  startedBy     User?          @relation(fields: [startedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  startedAt     DateTime
+  finishedAt    DateTime
+
+  inputs        CheckRunInput[]
+  observations  Observation[]
+  claims        Claim[]
+  findings      Finding[]
+  relationships SourceRelationship[]
+  secondReviews SecondReview[] // of an officer's correction
+
+  @@unique([id, caseId])
+  @@unique([id, caseId, startedById])
+  @@unique([caseId, inputKey, status])
+  @@unique([caseId, topic, version])
+  @@map("check_run")
+}
+
+model CheckRunInput {
+  runId             String
+  evidenceVersionId String
+  caseId            String
+
+  run             CheckRun        @relation(fields: [runId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  evidenceVersion EvidenceVersion @relation(fields: [evidenceVersionId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  observations    Observation[]
+
+  @@id([runId, evidenceVersionId])
+  @@index([evidenceVersionId])
+  @@map("check_run_input")
+}
+
+/// One value read at one place. Null always means not known.
+model Observation {
+  id                String    @id @default(cuid())
+  caseId            String
+  runId             String
+  evidenceVersionId String
+  kind              String // invoice_total, incident_time ...
+  rawValue          String? // as it stands in the file, in its own language and script
+  normalizedValue   String? // exact, never a rounded number
+  unit              String?
+  language          String? // BCP 47, such as "hi"
+  place             Json? // see provenance/source-locator.ts
+  timeFrom          DateTime?
+  timeTo            DateTime?
+  timeZone          String? // the zone the interval was worked out from
+
+  run    CheckRun           @relation(fields: [runId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  input  CheckRunInput      @relation(fields: [runId, evidenceVersionId], references: [runId, evidenceVersionId], onDelete: Restrict, onUpdate: Restrict)
+  claims ClaimObservation[]
+  usedIn FindingSource[]
+
+  @@unique([id, caseId])
+  @@index([runId])
+  @@map("observation")
+}
+
+/// What a source states about one subject. It may be wrong; it rests on observations.
+model Claim {
+  id              String    @id @default(cuid())
+  caseId          String
+  runId           String
+  kind            String
+  scope           Json // what it is about: issuer, reference, revision, tax ...
+  normalizedValue String?
+  unit            String?
+  timeFrom        DateTime?
+  timeTo          DateTime?
+  timeZone        String?
+
+  run          CheckRun           @relation(fields: [runId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  observations ClaimObservation[]
+  usedIn       FindingSource[]
+  reviews      ReviewEvent[]
+
+  @@unique([id, caseId])
+  @@index([caseId, kind])
+  @@index([runId])
+  @@map("claim")
+}
+
+model ClaimObservation {
+  claimId       String
+  observationId String
+  caseId        String
+
+  claim       Claim       @relation(fields: [claimId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  observation Observation @relation(fields: [observationId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([claimId, observationId])
+  @@index([observationId])
+  @@map("claim_observation")
+}
+
+model Finding {
+  id      String         @id @default(cuid())
+  caseId  String
+  runId   String
+  ruleId  String
+  outcome FindingOutcome
+  scope   Json // what the outcome holds for, and nothing beyond it
+  detail  Json // the rule's own working: arithmetic, what is missing, next step
+
+  run     CheckRun        @relation(fields: [runId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  sources FindingSource[]
+  reviews ReviewEvent[]
+
+  @@unique([id, caseId])
+  @@index([caseId, outcome])
+  @@index([runId])
+  @@map("finding")
+}
+
+/// Points to a claim or, where a check compares readings, to an observation. Never both.
+model FindingSource {
+  id            String            @id @default(cuid())
+  caseId        String
+  findingId     String
+  role          FindingSourceRole
+  claimId       String?
+  observationId String?
+
+  finding     Finding      @relation(fields: [findingId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  claim       Claim?       @relation(fields: [claimId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  observation Observation? @relation(fields: [observationId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([findingId])
+  @@index([claimId])
+  @@index([observationId])
+  @@map("finding_source")
+}
+
+/// A link between two evidence versions. It is a proposal until a reviewer accepts it.
+model SourceRelationship {
+  id            String                 @id @default(cuid())
+  caseId        String
+  runId         String
+  fromVersionId String // the copy, the part, or the one that cites, supports or contradicts
+  toVersionId   String
+  kind          SourceRelationshipKind
+  detail        Json? // what matched
+
+  run     CheckRun        @relation(fields: [runId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  from    EvidenceVersion @relation("LinkFrom", fields: [fromVersionId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  to      EvidenceVersion @relation("LinkTo", fields: [toVersionId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  reviews ReviewEvent[]
+
+  @@unique([id, caseId])
+  @@unique([fromVersionId, toVersionId, kind])
+  @@index([caseId])
+  @@map("source_relationship")
+}
+
+/// An officer's decision on one claim, finding or link. The newest one counts; none is ever changed.
+model ReviewEvent {
+  id             String         @id @default(cuid())
+  caseId         String
+  sequence       Int // 1, 2, 3 ... on the same record, so two decisions at once cannot both be "next"
+  claimId        String?
+  findingId      String?
+  relationshipId String?
+  decision       ReviewDecision
+  reason         String
+  reviewerId     String
+  needsSecond    Boolean        @default(false) // goes against the result: counts only once another officer confirms it
+  clashesSeen    Json? // [{ key, question }]: where checks did not agree, as the officer had it in view when accepting
+  createdAt      DateTime       @default(now())
+
+  claim         Claim?              @relation(fields: [claimId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  finding       Finding?            @relation(fields: [findingId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  relationship  SourceRelationship? @relation(fields: [relationshipId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  reviewer      User                @relation(fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  secondReviews SecondReview[]
+
+  @@unique([id, caseId, reviewerId])
+  @@unique([claimId, sequence])
+  @@unique([findingId, sequence])
+  @@unique([relationshipId, sequence])
+  @@map("review_event")
+}
+
+/// The answer of a second officer to a correction (a run made by hand) or to a decision that goes against a
+/// result. One answer each. The author is part of the reference, so the database can refuse their own answer.
+model SecondReview {
+  id              String       @id @default(cuid())
+  caseId          String
+  officerRunId    String?      @unique
+  reviewEventId   String?      @unique
+  authorId        String // who made the correction or the decision
+  officerId       String // who answers; never the author
+  answer          SecondAnswer
+  reason          String
+  createdAt       DateTime     @default(now())
+
+  officerRun    CheckRun?    @relation(fields: [officerRunId, caseId, authorId], references: [id, caseId, startedById], onDelete: Restrict, onUpdate: Restrict)
+  reviewEvent   ReviewEvent? @relation(fields: [reviewEventId, caseId, authorId], references: [id, caseId, reviewerId], onDelete: Restrict, onUpdate: Restrict)
+  officer       User         @relation(fields: [officerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([caseId])
+  @@map("second_review")
+}

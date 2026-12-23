@@ -1,0 +1,56 @@
+// ============================================================================
+// ENTITY RESOLUTION — candidates always PENDING until human confirmation
+// (§3 C.1 — "never silently auto-correct")
+// ============================================================================
+enum ResolutionEntityType {
+  PERSON
+}
+
+enum ResolutionMatchMethod {
+  FUZZY
+  PHONETIC
+  SECONDARY_SIGNAL // phone/vehicle/DOB/case overlap
+  FACE_EMBEDDING
+}
+
+enum ResolutionTier {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ResolutionStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model EntityResolutionCandidate {
+  id                String                @id @default(cuid())
+  entityType        ResolutionEntityType  @default(PERSON)
+  // the newly extracted, unidentified person proposing a merge
+  sourcePersonId    String?
+  sourcePerson      Person?               @relation("SourcePerson", fields: [sourcePersonId], references: [id])
+  // the existing record this candidate proposes merging with
+  candidatePersonId String
+  candidatePerson   Person                @relation("CandidatePerson", fields: [candidatePersonId], references: [id])
+  matchMethod       ResolutionMatchMethod
+  confidenceScore   Float
+  status            ResolutionStatus      @default(PENDING)
+  reviewedById      String?
+  reviewedBy        User?                 @relation(fields: [reviewedById], references: [id])
+  reviewedAt        DateTime?
+
+  caseId         String?
+  case           Case?           @relation(fields: [caseId], references: [id])
+  explanation    Json?
+  tier           ResolutionTier?
+  decisionReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([candidatePersonId])
+  @@index([sourcePersonId])
+  @@map("entity_resolution_candidate")
+}

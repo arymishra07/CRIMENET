@@ -1,0 +1,94 @@
+enum RetentionAction {
+  SOFT_DELETE
+  ERASE
+  ARCHIVE
+}
+
+model RetentionPolicy {
+  id        String          @id @default(cuid())
+  category  String          @unique // e.g. "CASE_DATA", "AUDIT_LOGS", "EXPORTS", "BACKUPS"
+  days      Int
+  action    RetentionAction
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@map("retention_policy")
+}
+
+/// Nothing is ever deleted for a request. From INVENTORIED on, every state is about a rehearsal on made-up amounts.
+enum ErasureStatus {
+  PENDING
+  APPROVED_PARTIAL // one of the two approvals is given
+  APPROVED_FULL
+  REJECTED
+  COMPLETED // of the first version, which could delete; the database refuses it for any row written now
+  FAILED // of the first version
+  ON_HOLD // the case is under legal hold; goes on only when a person takes the next step after the hold
+  INVENTORIED
+  REHEARSING
+  WAITING // the rehearsal broke off and can be continued
+  RECONCILED // what the simulated stores said agrees with a second reading
+  REHEARSED
+  WITHDRAWN
+}
+
+model ErasureRequest {
+  id            String        @id @default(cuid())
+  caseId        String
+  requesterId   String
+  reason        String
+  supervisorId  String?
+  supervisorAt  DateTime?
+  adminId       String?
+  adminAt       DateTime?
+  status        ErasureStatus @default(PENDING)
+  policyVersion String?
+  closedById    String? // who refused or withdrew it
+  closedAt      DateTime?
+  closeReason   String?
+  inventory     Json? // counts for each place, never a name or an id
+  inventoryHash String?
+  inventoryAt   DateTime?
+  run           Int           @default(0) // how many rehearsals were begun
+  fence         Int           @default(0) // goes up with every change of hands; a worker with an older number is refused
+  leaseUntil    DateTime?
+  finishedById  String?
+  finishedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  steps         ErasureStep[]
+
+  @@index([caseId])
+  @@map("erasure_request")
+}
+
+enum ErasureStepState {
+  PLANNED // written down before anything is called
+  CALLING
+  VERIFIED
+  NOT_VERIFIED // the second reading was not possible
+  FAILED
+  STAYS
+  BY_HAND // out of the server's reach
+  CHECKED_BY_HAND
+}
+
+/// One place of one rehearsal: what is meant to happen there, and how far it got.
+model ErasureStep {
+  requestId String
+  run       Int
+  place     String // see ops/erasure/places.ts
+  position  Int
+  state     ErasureStepState
+  expected  Int?
+  reported  Int? // what the simulated store said it removed
+  found     Int? // what a second reading still found
+  attempts  Int              @default(0)
+  problem   String? // a fixed word, never the text of an error
+  calledAt  DateTime?
+  checkedAt DateTime?
+  request   ErasureRequest   @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([requestId, run, place])
+  @@map("erasure_step")
+}

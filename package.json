@@ -1,0 +1,8 @@
+{
+  "name": "crimenet",
+  "private": true,
+  "scripts": {
+    "setup-env": "bun scripts/setup-env.ts",
+    "check:keys": "bun --env-file=.env server/scripts/check-keys.ts"
+  }
+}

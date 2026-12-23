@@ -1,0 +1,8 @@
+fastapi==0.133.0
+uvicorn==0.28.0
+pydantic==2.7.4
+insightface==0.7.3
+onnxruntime
+opencv-python-headless==4.9.0.80
+numpy<2.0.0
+python-multipart==0.0.34

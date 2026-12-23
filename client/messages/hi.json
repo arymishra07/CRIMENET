@@ -1,0 +1,58 @@
+{
+  "Common": {
+    "save": "सहेजें",
+    "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
+    "reject": "अस्वीकार करें",
+    "undo": "पूर्ववत करें",
+    "search": "खोजें",
+    "filter": "फ़िल्टर",
+    "download": "डाउनलोड",
+    "verify": "सत्यापित करें",
+    "case": "मामला",
+    "date": "दिनांक",
+    "status": "स्थिति",
+    "offline": "आप अभी ऑफ़लाइन हैं। कुछ सुविधाएँ अनुपलब्ध हो सकती हैं।",
+    "errorBoundary": "एक त्रुटि हुई। कृपया पुनः प्रयास करें।"
+  },
+  "Review": {
+    "entityResolution": "इकाई समाधान समीक्षा",
+    "faceReview": "चेहरा समीक्षा",
+    "graphApproval": "ग्राफ़ लिखें अनुमोदन",
+    "sideBySide": "आमने-सामने तुलना",
+    "probe": "जांच",
+    "candidate": "उम्मीदवार",
+    "quality": "गुणवत्ता",
+    "uncalibrated": "अंशांकित नहीं (UNCALIBRATED)",
+    "investigativeLeadOnly": "केवल जांच सुराग (Investigative Lead Only)",
+    "mergeHistory": "विलय का इतिहास"
+  },
+  "AgentChat": {
+    "ask": "इस केस के बारे में पूछें",
+    "saveAsFact": "नोट/तथ्य के रूप में सहेजें",
+    "notFoundInEvidence": "सबूत में नहीं मिला",
+    "proposed": "प्रस्तावित (PROPOSED)",
+    "typeMessage": "अपना संदेश टाइप करें..."
+  },
+  "CDR": {
+    "title": "फ़ोन रिकॉर्ड",
+    "towerDump": "टावर डंप",
+    "imeiImsiSwap": "IMEI/IMSI स्वैप टाइमलाइन",
+    "commonNumbers": "सामान्य नंबर",
+    "coverageArea": "कवरेज क्षेत्र",
+    "heatmap": "हीटमैप"
+  },
+  "Money": {
+    "title": "पैसों का लेन-देन",
+    "muleScore": "खच्चर स्कोर (Mule Score)",
+    "upiGraph": "UPI हैंडल ग्राफ़",
+    "watchList": "वॉच लिस्ट"
+  },
+  "Export": {
+    "title": "पैकेज निर्यात करें",
+    "request": "निर्यात का अनुरोध करें",
+    "approve": "निर्यात स्वीकृत करें",
+    "verifySigned": "हस्ताक्षरित पैकेज सत्यापित करें",
+    "progress": "निर्यात प्रगति"
+  }
+}

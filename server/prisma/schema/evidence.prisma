@@ -1,0 +1,219 @@
+// ============================================================================
+// EVIDENCE / FILES -- R2 pointer + hash only. Never the file bytes.
+// ============================================================================
+enum EvidenceSourceType {
+  FIR
+  CDR
+  BANK_STATEMENT
+  SURVEILLANCE
+  SOCIAL_MEDIA
+  CRIMINAL_DB
+  PHOTO
+}
+
+enum EvidenceOrigin {
+  UPLOAD
+  CHAT
+  BULK
+}
+
+enum ProcessingStatus {
+  UPLOADED
+  SCANNING
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  NEEDS_REVIEW
+  QUARANTINED
+}
+
+model EvidenceFile {
+  id                  String              @id @default(cuid())
+  caseId              String
+  case                Case                @relation(fields: [caseId], references: [id])
+  originalFileName    String
+  declaredMimeType    String
+  detectedMimeType    String
+  sizeBytes           BigInt
+  sha256Hash          String
+  sha512Hash          String
+  processingStatus    ProcessingStatus    @default(UPLOADED)
+  processingError     String?
+  storageKey          String              @unique
+  scanStatus          String?
+  scanEngine          String?
+  scanVersion         String?
+  origin              EvidenceOrigin      @default(UPLOAD)
+  sourceType          EvidenceSourceType?
+  suggestedSourceType EvidenceSourceType?
+  firStanding         FirStanding? // whether this is an FIR, as far as known; read only through evidence/what-file-is.ts
+  classification      String?
+  uploadedById        String?
+  uploadedAt          DateTime            @default(now())
+  ledgerTxId          String? // AnchorEvidenceHash tx id
+  ledgerState         String? // PENDING | RECORDED | FAILED | CONFLICT; empty on older files, see ledgerStateOf
+  ledgerAttempts      Int                 @default(0)
+  ledgerLastTriedAt   DateTime?
+  importSummary       Json? // set after import/commit; presence = idempotent guard
+  importProfileId     String? // which ImportProfile was used
+  foundTable          EvidenceSourceType? // what the table found in a PDF or a text file looks like; its rows can be imported
+  pageCount           Int? // pages of the original PDF, blank ones counted; null: not known
+  changedOutsideAt    DateTime? // changed without the application; locked until two people have looked, see direct-access
+
+  version         EvidenceVersion?
+  sentInParts     RecordingUpload[]
+  artifacts       EvidenceArtifact[]
+  pages           EvidencePage[]
+  pageReadings    EvidencePageReading[]
+  stageLogs       EvidenceStageLog[]
+  warrantOrderFor WarrantRequest[]
+
+  // reverse relations from edges/embeddings that cite this file as provenance
+  callRecords        CallRecord[]
+  transactions       Transaction[]
+  coOccurrences      CoOccurrence[]
+  associations       FamilyOrAssociate[]
+  ownerships         Ownership[]
+  proximities        PhysicalProximity[]
+  faceEmbeddings     FaceEmbedding[]
+  narrativeEmbeds    CaseNarrativeEmbedding[]
+  extractedEntities  ExtractedEntity[]
+  extractedRelations ExtractedRelation[]
+  mentions           PersonEvidenceMention[]  @relation("MentionEvidence")
+  nameReadings       PersonNameReading[]      @relation("ReadingEvidence")
+
+  // Recordings, and pictures that look like a frame of one
+  mediaReadings    MediaReading[]
+  clockCorrections MediaClockCorrection[]
+  pictureLinks     MediaFrameLink[]       @relation("LinkedPicture")
+  videoLinks       MediaFrameLink[]       @relation("LinkedVideo")
+
+  // The time before upload, and whether this is the FIR of its case
+  timeReadings         FileTimeReading[]
+  collectionStatements CollectionStatement[]
+  timeExplanations     TimeExplanation[]
+  firChoices           CaseFirChoice[]
+  firAnswers           FirAnswer[]
+
+  // Changes made without the application
+  storedCheck    StoredFileCheck?
+  outsideChanges OutsideChange[]
+
+  secondReadings SecondReading[]
+  // Handed in by an account that may only upload; opinions of experts
+  uploadReceipts UploadReceipt[]
+  expertOpinions ExpertOpinion[]
+
+  // X1 Need-to-Know back-relations
+  accessRequestItems AccessRequestItem[]
+  accessGrants       AccessGrant[]
+
+  // X2 DLP back-relations
+  isTripwire       Boolean           @default(false) // Synthetic decoy — never a real file
+  viewerTokens     ViewerToken[]
+  downloadReceipts DownloadReceipt[]
+
+  @@unique([caseId, sha256Hash])
+  @@unique([id, caseId, sha256Hash]) // target of the version's reference, which pins the hash
+  @@unique([id, caseId]) // target of references that must stay inside one case
+  @@index([caseId])
+  @@index([isTripwire])
+  @@map("evidence_file")
+}
+
+model EvidenceStageLog {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  stage          String
+  status         String
+  startedAt      DateTime
+  finishedAt     DateTime?
+  error          String?
+  metrics        Json?
+
+  @@index([evidenceFileId, stage])
+  @@map("evidence_stage_log")
+}
+
+// One physical page of a PDF as it is shown. Boxes are in points from the top left, after rotation.
+model EvidencePage {
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  page           Int
+  width          Float
+  height         Float
+  rotation       Int
+  words          Json // [{ text, x0, top, x1, bottom }], from the file or, on a scan, from the picture reader
+  textCheck      Json? // what the file's text and the page's picture say; null: read before this was compared
+
+  @@id([evidenceFileId, page])
+  @@map("evidence_page")
+}
+
+// A page of a PDF as the document service gave it, while the rest of the file is still being read. Removed once all
+// pages have been put together.
+model EvidencePageReading {
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  page           Int
+  sha256         String // the bytes it was read from
+  reader         String // pages read in another way are read again
+  totalPages     Int
+  reading        Json
+  createdAt      DateTime     @default(now())
+
+  @@id([evidenceFileId, page])
+  @@map("evidence_page_reading")
+}
+
+model EvidenceArtifact {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  kind           String
+  storageKey     String       @unique
+  sha256         String
+  tool           String
+  toolVersion    String
+  params         Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([evidenceFileId])
+  @@map("evidence_artifact")
+}
+
+model ExtractedEntity {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  chunkId        String?
+  label          String
+  text           String
+  normalized     String?
+  start          Int
+  end            Int
+  confidence     Float?
+  source         String
+
+  @@index([evidenceFileId])
+  @@index([chunkId])
+  @@map("extracted_entity")
+}
+
+model ExtractedRelation {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  chunkId        String?
+  subject        String
+  predicate      String
+  object         String
+  confidence     Float?
+  evidenceSpan   String?
+
+  @@index([evidenceFileId])
+  @@index([chunkId])
+  @@map("extracted_relation")
+}

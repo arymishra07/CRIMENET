@@ -1,0 +1,15 @@
+BSA Section 63(4) Certificate - Part B (Expert/System Operator)
+
+[STATUTORY_TEXT_PLACEHOLDER]
+
+Case ID: [CASE_ID]
+FIR: [FIR_NO] / [FIR_YEAR]
+Police Station: [POLICE_STATION]
+Generated At: [TIMESTAMP_IST]
+Manifest Hash: [MANIFEST_HASH]
+
+System Operator/Expert Name: 
+[SIGNATURE_BLANK]
+
+Signature:
+[SIGNATURE_BLANK]

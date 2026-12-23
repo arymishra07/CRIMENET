@@ -1,0 +1,62 @@
+// ============================================================================
+// THE COPIES OF ONE FILE -- where each lies in the file store, what it was made from and when it was last compared.
+// ============================================================================
+
+enum CopyPlace {
+  QUARANTINE // as it came in; nothing but the virus scanner has looked at it
+  ORIGINAL // made after a clean scan and never written again
+  WORKING // made from the original for everything that reads the file; can be made again at any time
+}
+
+enum CopyState {
+  MAKING
+  KEPT
+  DIFFERS // something else lies in its place; never used
+  REMOVED
+}
+
+/// No row but the one of the original, without a time at which it was made: the file was stored before copies were recorded.
+model StoredCopy {
+  id             String     @id @default(cuid())
+  /// The id of the evidence file. An FIR without a case and an upload in parts have that id from the start.
+  evidenceFileId String
+  place          CopyPlace
+  storageKey     String     @unique
+  /// Null: from the sender.
+  madeFrom       CopyPlace?
+  /// Of what was received. Every copy has to be exactly that.
+  sizeBytes      BigInt
+  sha256         String
+  sha512         String
+  state          CopyState
+  /// The job that is making it has until then, and moves this on while it works.
+  claimedUntil   DateTime?
+  madeAt         DateTime?
+  comparedAt     DateTime?
+  matches        Boolean?
+  problem        String?
+  usedAt         DateTime?
+  removedAt      DateTime?
+
+  @@unique([evidenceFileId, place])
+  @@index([place, state])
+  @@map("stored_copy")
+}
+
+/// Written before the application writes or removes anything in the file store. A write in the log of the store that
+/// is not here was made by somebody else.
+model AnnouncedWrite {
+  id          String    @id @default(cuid())
+  storageKey  String
+  /// WRITE or DELETE.
+  kind        String
+  announcedAt DateTime  @default(now())
+  endedAt     DateTime?
+  failed      Boolean   @default(false)
+  /// The one record of the store's log that it belongs to.
+  recordSeq   BigInt?   @unique
+
+  @@index([storageKey, kind])
+  @@index([announcedAt])
+  @@map("announced_write")
+}

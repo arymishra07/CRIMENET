@@ -1,0 +1,109 @@
+# Throwaway services for scripts/demo-review.sh, invented files only. Everything is kept inside the containers and
+# is gone when they stop. Own project name, ports and password: they cannot reach the normal stack's data.
+name: crimenet-m12-demo
+
+x-key: &key ${FIXTURE_PASSWORD:?start this with scripts/demo-review.sh}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_USER: fixture
+      POSTGRES_DB: fixture
+      POSTGRES_PASSWORD: *key
+    tmpfs: [/var/lib/postgresql/data]
+    ports: ["127.0.0.1::5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fixture -d fixture"]
+      interval: 2s
+      retries: 30
+
+  objectstore:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: ["--port", ":9000", "--region", "us-east-1", "--health", "/health", "posix", "/srv"]
+    environment:
+      ROOT_ACCESS_KEY: fixture
+      ROOT_SECRET_KEY: *key
+    ports: ["127.0.0.1::9000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 2s
+      retries: 30
+
+  # The job runner itself, not a stand-in. It calls the server that the demo starts on this computer.
+  inngest:
+    image: inngest/inngest:v1.56.0@sha256:b8c1be6ba7fcf4a7ef0c10a5fc2b26797807c02f1884be64ba378fd5b159308d
+    command: ["inngest", "dev", "--no-discovery", "-u", "http://host.docker.internal:${DEMO_PORT:?}/api/inngest"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1::8288"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8288 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200' <&3"]
+      interval: 2s
+      retries: 30
+
+  # This checkout's code in the service's own image, which supplies the libraries.
+  documents:
+    image: ${DEMO_DOCUMENTS_IMAGE:-crimenet/documents:local}
+    environment:
+      INTERNAL_SERVICE_KEY: *key
+      S3_ENDPOINT: http://objectstore:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: fixture
+      S3_SECRET_ACCESS_KEY: *key
+      S3_BUCKET: fixture-evidence
+      SIGNATURE_TRUST_DIR: /trust
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./document-analysis-service:/app:ro
+      - ${DEMO_TRUST_FOLDER:?}:/trust:ro
+    ports: ["127.0.0.1::8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 3s
+      start_period: 60s
+      retries: 40
+
+  # Only with COMPOSE_PROFILES=graph. The first start downloads its two public plugins.
+  neo4j:
+    profiles: [graph]
+    image: neo4j:5-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+    cpus: 1
+    environment:
+      NEO4J_AUTH: neo4j/${FIXTURE_PASSWORD}
+      FIXTURE_PASSWORD: *key
+      NEO4J_PLUGINS: '["graph-data-science","apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: gds.*
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+      NEO4J_server_config_strict__validation_enabled: "false"
+    tmpfs: [/data, /logs]
+    volumes: ["plugins:/plugins"]
+    ports: ["127.0.0.1::7687"]
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$FIXTURE_PASSWORD\" 'RETURN 1' || exit 1"]
+      interval: 5s
+      start_period: 60s
+      retries: 60
+
+  # Only with COMPOSE_PROFILES=names, and a volume that already holds the public model: it is not allowed to look online.
+  names:
+    profiles: [names]
+    image: ${DEMO_NAMES_IMAGE:-crimenet/ner:local}
+    cpus: 2
+    environment:
+      INTERNAL_SERVICE_KEY: *key
+      HF_HUB_OFFLINE: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./ner-service:/app:ro
+      - models:/models
+    ports: ["127.0.0.1::8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 5s
+      start_period: 180s
+      retries: 40
+
+volumes:
+  plugins:
+  models:

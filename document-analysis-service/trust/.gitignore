@@ -1,0 +1,4 @@
+# Approved certificates belong to one installation, not to the repository.
+*
+!.gitignore
+!README.txt

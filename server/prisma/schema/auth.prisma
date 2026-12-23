@@ -1,0 +1,349 @@
+// ============================================================================
+// Criminal Network Analysis System — Prisma Schema
+// Postgres (relational source-of-truth) + Cloudflare R2 (files, ptr only)
+// + Neo4j (graph, not modeled here) + Pinecone (vectors, ptr only via `id`)
+// ============================================================================
+// Design notes (read before extending this file):
+//
+// 1. This is the RELATIONAL source of truth. Neo4j holds the *graph*
+//    projection (nodes/edges) built FROM these rows — we don't model Neo4j
+//    here. Postgres owns durable records; the graph is a queryable view
+//    derived from them, not the other way around.
+//
+// 2. Vectors never live here (§8 of the spec). FaceEmbedding /
+//    CaseNarrativeEmbedding store metadata + `pineconeSyncedAt` only. The
+//    row's own `id` IS the Pinecone vector id — no separate mapping table.
+//
+// 3. Files never live here either (§11). EvidenceFile stores an R2 object
+//    key + sha256 hash + ledger tx id — never bytes.
+//
+// 4. Graph "edge" tables (CallRecord, Transaction, CoOccurrence, ...) are
+//    kept because they are themselves SOURCE DATA (a CDR row, a bank
+//    transaction row) that gets *loaded into* Neo4j — they are not modeled
+//    "just because the graph has an edge type." Each carries the
+//    timestamp + source + confidenceScore the spec calls for on every edge.
+//
+// 5. Deliberately NOT linked, to avoid transitive-linking rubbish:
+//    - Person is never linked directly to Phone/Vehicle/BankAccount as a
+//      hard FK column. That relationship is exactly what `Ownership` (an
+//      edge, itself confidence-scored and revisable) exists to express —
+//      a person "owning" a phone is a claim, not a fact, until an
+//      investigator confirms it. Hardcoding personId onto Phone would
+//      bake in an unconfirmed, un-scored assumption.
+//    - EvidenceFile links to Case (it belongs to an investigation) but NOT
+//      to every entity extracted from it — that provenance already lives
+//      on each edge/candidate row's own `evidenceFileId`/`sourceId`, so we
+//      don't also duplicate it as a many-to-many on EvidenceFile itself.
+//    - AuditLog and LedgerAnchor are intentionally loosely coupled
+//      (resourceType + resourceId as a polymorphic pointer, not a real FK)
+//      because they must be able to reference literally any resource type
+//      in the system, present or future, without a schema migration each
+//      time, and because an audit row must still exist even if the
+//      resource it describes is later deleted.
+//    - FaceEmbedding.policeStationId is intentionally DENORMALIZED (copied
+//      from Case→PoliceStation at write time) per §8.3/§9 — it's what lets
+//      the Pinecone RBAC metadata filter work without a join Pinecone can't
+//      perform. This is the one deliberate exception to "don't duplicate
+//      data," called out explicitly rather than accidental.
+// ============================================================================
+
+// ============================================================================
+// AUTH — Better Auth tables (§6). Shapes match what the Prisma adapter
+// expects; `role` / `policeStationId` are Better Auth `additionalFields`
+// living directly on `User`, not a second profile table (§6.3).
+// ============================================================================
+enum Role {
+  INSPECTOR
+  SUPERVISOR
+  ANALYST
+  FORENSIC_EXPERT
+  ADMIN
+  AUDIT_LOGGER
+  STATION_HEAD
+  CYBER_SECURITY_HEAD // of one station
+  UPLOADER
+  PROSECUTOR
+}
+
+// Assignment role within a specific case
+enum CaseAssignmentRole {
+  OWNER
+  CO_INVESTIGATOR
+  VIEWER
+  UPLOAD_ONLY // may hand files in; opens nothing, also not when the account gets another role
+}
+
+enum InviteStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // additionalFields (Better Auth) — authorization, never asserted by Google
+  role            Role?
+  policeStationId String?
+  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id])
+
+  banned     Boolean   @default(false) // Better Auth `admin` plugin
+  banReason  String?
+  banExpires DateTime?
+
+  twoFactorEnabled Boolean? @default(false) // Better Auth `twoFactor` plugin
+
+  sessions   Session[]
+  accounts   Account[]
+  twoFactors TwoFactor[]
+  passkeys   Passkey[]
+
+  // reverse relations — kept minimal, only what's actually queried from User
+  invitedUsersCreated  InvitedUser[]               @relation("InvitedBy")
+  firIntakes           FirIntake[]
+  auditLogs            AuditLog[]
+  entityReviews        EntityResolutionCandidate[]
+  caseExports          CaseExport[]
+  warrantsGranted      WarrantAccess[]             @relation("WarrantGrantedTo")
+  caseAssignments      CaseAssignment[]
+  breakGlassGrants     BreakGlassGrant[]
+  grantedAssignments   CaseAssignment[]            @relation("GrantedBy")
+  notifiedBreakGlass   BreakGlassGrant[]           @relation("NotifiedSupervisor")
+  securityAlerts       SecurityAlert[]
+  ackedAlerts          SecurityAlert[]             @relation("AlertAckBy")
+  // Warrant workflow relations
+  warrantRequests      WarrantRequest[]            @relation("WarrantRequester")
+  warrantApprovals1    WarrantRequest[]            @relation("WarrantApprover1")
+  warrantApprovals2    WarrantRequest[]            @relation("WarrantApprover2")
+  warrantRevocations   WarrantRequest[]            @relation("WarrantRevoker")
+  personMerges         PersonMerge[]
+  unmaskLogs           PersonUnmaskLog[]
+  protectionMarks      PersonProtectionMark[]
+  // X1 Need-to-Know relations
+  accessRequests       AccessRequest[]             @relation("AccessRequester")
+  accessGrants         AccessGrant[]               @relation("AccessGrantee")
+  revokedGrants        AccessGrant[]               @relation("GrantRevoker")
+  approvalSteps        ApprovalStep[]              @relation("ApprovalStepApprover")
+  itemDecisions        AccessRequestItem[]         @relation("ItemDecider")
+  preliminaryInquiries PreliminaryInquiry[]
+  supervisedInquiries  PreliminaryInquiry[]        @relation("InquirySupervisor")
+  checkRuns            CheckRun[]
+  reviewEvents         ReviewEvent[]
+  secondReviews        SecondReview[]
+
+  // X2 DLP relations
+  viewerTokens          ViewerToken[]
+  downloadReceipts      DownloadReceipt[]
+  downloadBudgets       DownloadBudget[]
+  activityCounters      ActivityCounter[]
+  registeredDevices     RegisteredDevice[]
+  createdTripwires      TripwireRecord[]      @relation("TripwireCreator")
+  tripwireHits          TripwireHit[]         @relation("TripwireHitter")
+  // X3 Insider relations
+  monitoringNoticeAckAt DateTime?
+  riskScores            UserRiskScore[]       @relation("RiskScoreUser")
+  conflictDeclarations  ConflictDeclaration[] @relation("ConflictDeclarer")
+  conflictVerifications ConflictDeclaration[] @relation("ConflictVerifier")
+  reviewsSubject        RandomReview[]        @relation("ReviewSubject")
+  reviewsPerformed      RandomReview[]        @relation("Reviewer")
+  insiderCasesSubject   InsiderCase[]         @relation("InsiderCaseSubject")
+  insiderCasesOpened    InsiderCase[]         @relation("InsiderCaseOpener")
+  restrictionApprovals1 InsiderRestriction[]  @relation("RestrictionApproval1")
+  restrictionApprovals2 InsiderRestriction[]  @relation("RestrictionApproval2")
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  impersonatedBy String? // Better Auth `admin` plugin
+  twoFactorVerifiedAt DateTime? // last second-factor code given in this session
+  mustReplaceAuthenticator Boolean? // may do nothing else until the authenticator is replaced
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId            String // "google"
+  accountId             String // Google's subject id
+  issuer                String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String? // "email profile" (§6.2 — minimal scope)
+  password              String? // unused — no password auth (§6.2), kept for adapter shape
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// Invite-only onboarding gate (§6.3) — the actual authorization boundary.
+model InvitedUser {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  role            Role
+  policeStationId String?
+  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id])
+  status          InviteStatus   @default(PENDING)
+  invitedById     String
+  invitedBy       User           @relation("InvitedBy", fields: [invitedById], references: [id])
+  createdAt       DateTime       @default(now())
+  activatedAt     DateTime?
+  expiresAt       DateTime
+
+  @@index([status])
+  @@map("invited_user")
+}
+
+// ============================================================================
+// CASE ACCESS — per-user assignment to a specific case, with expiry/revoke.
+// INSPECTORs see only cases they are assigned to (OWNER or CO_INVESTIGATOR).
+// SUPERVISORs see all cases in their station scope unless RESTRICTED.
+// ANALYSTs/FORENSIC_EXPERTs see only cases where they hold any assignment.
+// ============================================================================
+model CaseAssignment {
+  id          String             @id @default(cuid())
+  caseId      String
+  case        Case               @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        CaseAssignmentRole
+  grantedById String
+  grantedBy   User               @relation("GrantedBy", fields: [grantedById], references: [id])
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@unique([caseId, userId])
+  @@index([userId])
+  @@index([caseId])
+  @@map("case_assignment")
+}
+
+// Break-glass: emergency access bypass for up to 4 hours.
+// Always triggers an audit log entry and alerts the notified supervisor.
+model BreakGlassGrant {
+  id                   String   @id @default(cuid())
+  caseId               String
+  case                 Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason               String
+  expiresAt            DateTime // max 4 hours from createdAt — enforced in service
+  notifiedSupervisorId String?
+  notifiedSupervisor   User?    @relation("NotifiedSupervisor", fields: [notifiedSupervisorId], references: [id])
+  createdAt            DateTime @default(now())
+
+  // Post-hoc review, due within 24 hours; `flaggedAt` marks one that was not done in time.
+  reviewedAt    DateTime?
+  reviewedById  String?
+  reviewVerdict BreakGlassVerdict?
+  reviewReason  String?
+  flaggedAt     DateTime?
+
+  @@index([userId])
+  @@index([caseId])
+  @@map("break_glass_grant")
+}
+
+enum BreakGlassVerdict {
+  LEGITIMATE
+  QUESTIONABLE
+  ESCALATE
+}
+
+model TwoFactor {
+  id          String @id
+  secret      String
+  backupCodes String
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  setUpAt           DateTime? // confirmed by its owner; empty: before this was recorded
+  countedFrom       DateTime  @default(now()) // its age is counted from here when setUpAt is empty
+  dueEarlierByDays  Int       @default(0) // only for a first one: the turn of its station
+  replaceDemandedAt DateTime? // someone has asked for a new authenticator
+  // A new authenticator that has not been confirmed yet. The one above stays valid until it is.
+  pendingId         String?
+  pendingSecret     String? // encrypted like `secret`
+  pendingAt         DateTime?
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
+}
+
+model Passkey {
+  id             String   @id
+  name           String?
+  publicKey      String
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialID   String
+  counter        Int
+  deviceType     String
+  backedUp       Boolean
+  transports     String?
+  createdAt      DateTime? @default(now())
+  aaguid         String?
+
+  @@index([userId])
+  @@index([credentialID])
+  @@map("passkey")
+}
+
+/// A browser check that has been used, so that it counts once. Removed when it could no longer be used.
+model UsedBrowserCheck {
+  id        String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("used_browser_check")
+}
+
+/// Tries at one way in, by address or by browser, in one quarter of an hour. `key` cannot be read back.
+model SignInCount {
+  key    String   @id
+  count  Int
+  endsAt DateTime
+
+  @@index([endsAt])
+  @@map("sign_in_count")
+}

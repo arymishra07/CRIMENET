@@ -1,0 +1,156 @@
+// ============================================================================
+// THE FIR OF A CASE, AND THE TIME BEFORE UPLOAD
+// ============================================================================
+
+enum FirIntakeState {
+  OPEN
+  ATTACHED
+  DISCARDED
+  EXPIRED
+}
+
+/// An FIR given before its case exists. Only the officer who uploaded it can see it, and all it can become is the
+/// FIR of the case that officer registers. The evidence file then keeps this id, so its custody begins here. The row
+/// stays as a receipt; the database refuses to delete it, to reopen it or to change what was received.
+model FirIntake {
+  id               String         @id
+  uploadedById     String
+  uploadedBy       User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  originalFileName String // taken out when the file is removed
+  declaredMimeType String
+  detectedMimeType String
+  sizeBytes        BigInt
+  sha256Hash       String
+  sha512Hash       String
+  storageKey       String         @unique
+  scanStatus       String
+  scanEngine       String?
+  scanDetails      String?
+  uploadedAt       DateTime       @default(now())
+  expiresAt        DateTime // without a case by then, the file is removed
+  ledgerTxId       String?
+  ledgerState      String         @default("PENDING")
+  reading          Json? // what was read for the form; taken out when the intake ends
+  readAt           DateTime?
+  readError        String?
+  state            FirIntakeState @default(OPEN)
+  endedAt          DateTime?
+  caseId           String?
+  case             Case?          @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bytesRemovedAt   DateTime?
+
+  @@index([uploadedById, state])
+  @@index([state, expiresAt])
+  @@map("fir_intake")
+}
+
+/// Which file is the FIR of a case. The highest number counts; earlier choices stay readable.
+model CaseFirChoice {
+  id             String   @id @default(cuid())
+  caseId         String
+  number         Int
+  evidenceFileId String
+  reason         String? // empty only for the first FIR, which nobody had to choose
+  chosenById     String?
+  createdAt      DateTime @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([caseId, number])
+  @@map("case_fir_choice")
+}
+
+/// What is known about whether a file is an FIR. Empty: nothing has looked, which is never "not an FIR".
+/// The first three come from the reader and its fixed rules, the others from an officer.
+enum FirStanding {
+  FORM // the printed police form or the title of a complaint was recognised
+  NOT_FORM
+  NO_TEXT // it was read, but the first page gave no text to look through
+  SAID_THIS_CASE
+  SAID_OTHER_MATTER
+  SAID_NOT_FIR
+}
+
+enum FirAnswerKind {
+  THIS_CASE
+  OTHER_MATTER
+  NOT_FIR
+}
+
+/// What an officer said a file is that looked like an FIR, or did not. The highest number counts; none is ever changed.
+model FirAnswer {
+  id             String              @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  number         Int
+  answer         FirAnswerKind
+  reason         String? // never empty for NOT_FIR, except at upload
+  atUpload       Boolean             @default(false) // said while uploading, before anything had looked at the file
+  formSeen       Boolean? // whether the officer was told that it looks like an FIR; null: from before this was kept
+  typeBefore     EvidenceSourceType?
+  typeAfter      EvidenceSourceType?
+  answeredById   String
+  createdAt      DateTime            @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([evidenceFileId, number])
+  @@map("fir_answer")
+}
+
+enum FileTimeOutcome {
+  FOUND
+  NONE
+  ERROR
+}
+
+/// What the file itself says about its time. Anybody can set it. A failed reading is ERROR and never NONE.
+model FileTimeReading {
+  id             String          @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  readerVersion  String
+  outcome        FileTimeOutcome
+  times          Json // see evidence/times/stored-times.ts
+  error          String?
+  createdAt      DateTime        @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([evidenceFileId, createdAt])
+  @@map("file_time_reading")
+}
+
+/// What an officer states about how a file was collected. The newest counts; nobody has checked it.
+model CollectionStatement {
+  id             String    @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  collectedAt    DateTime? // UTC
+  enteredAs      String? // as it was given, with its offset
+  collectedBy    String?
+  source         String? // on what device, or from whom
+  statedById     String
+  createdAt      DateTime  @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([evidenceFileId, createdAt])
+  @@map("collection_statement")
+}
+
+/// An officer's explanation of what is not known about the time before upload.
+model TimeExplanation {
+  id             String   @id @default(cuid())
+  caseId         String
+  evidenceFileId String
+  codes          String[] // what was open when it was written; anything new stays open
+  explanation    String
+  explainedById  String
+  createdAt      DateTime @default(now())
+
+  evidenceFile EvidenceFile @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([evidenceFileId, createdAt])
+  @@map("time_explanation")
+}

@@ -1,0 +1,58 @@
+// ============================================================================
+// RECORDINGS SENT IN PARTS -- a large video or sound file on its way in. Nothing here is evidence: the file
+// record is made only after the whole stored file has been read and its fingerprint compared.
+// ============================================================================
+
+enum RecordingUploadState {
+  RECEIVING
+  CHECKING // whole, waiting for or under the check
+  RECORDED // see evidenceFileId
+  FAILED // the check refused it; see problem
+  CANCELLED
+  EXPIRED
+}
+
+model RecordingUpload {
+  id               String               @id // also the id its evidence file gets
+  caseId           String
+  startedById      String
+  fileName         String
+  declaredMimeType String
+  sizeBytes        BigInt
+  partBytes        Int
+  partCount        Int
+  statedSha256     String? // of the whole file, if the sender gave one
+  sourceType       EvidenceSourceType?
+  collection       Json? // the officer's statement about its collection, kept until the file is on record
+  storageKey       String               @unique
+  storeUploadId    String // the store's own name for the unfinished object
+  state            RecordingUploadState @default(RECEIVING)
+  problem          String?
+  startedAt        DateTime             @default(now())
+  endsAt           DateTime // an upload that is not finished by then ends
+  sentAt           DateTime? // all parts were here
+  checkQueuedAt    DateTime?
+  endedAt          DateTime?
+  cleanedAt        DateTime? // what the store held of an upload that became no evidence is gone
+  evidenceFileId   String? // the file it became, or the same file that was already on the case
+
+  case         Case                  @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  evidenceFile EvidenceFile?         @relation(fields: [evidenceFileId, caseId], references: [id, caseId], onDelete: Restrict, onUpdate: Restrict)
+  parts        RecordingUploadPart[]
+
+  @@index([caseId, startedById])
+  @@index([state])
+  @@map("recording_upload")
+}
+
+model RecordingUploadPart {
+  uploadId   String
+  number     Int
+  sha256     String
+  receivedAt DateTime @default(now())
+
+  upload RecordingUpload @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+
+  @@id([uploadId, number])
+  @@map("recording_upload_part")
+}

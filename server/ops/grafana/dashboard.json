@@ -1,0 +1,29 @@
+{
+  "title": "CrimeNet Operations",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request Latency",
+      "targets": [
+        {
+          "expr": "rate(http_request_duration_seconds_sum[5m]) / rate(http_request_duration_seconds_count[5m])",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Oldest Overdue Job (seconds)",
+      "targets": [
+        { "expr": "crimenet_work{what=\"job_overdue_seconds\"}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Waiting or Stuck Work",
+      "targets": [
+        { "expr": "crimenet_work{what!=\"job_overdue_seconds\"}", "legendFormat": "{{what}} {{state}}" }
+      ]
+    }
+  ]
+}

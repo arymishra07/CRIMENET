@@ -1,0 +1,222 @@
+// ============================================================================
+// EDGES -- each mirrors a Neo4j edge type, carries timestamp + sourceReliability
+// + confidenceScore, and is itself SOURCE DATA (a literal CDR/transaction/
+// sighting row), not a derived graph artifact.
+// ============================================================================
+enum SourceReliabilityTier {
+  UNVERIFIED
+  LOW
+  MEDIUM
+  HIGH
+  CORROBORATED
+}
+
+enum CallType {
+  VOICE_MO
+  VOICE_MT
+  SMS_MO
+  SMS_MT
+  DATA
+  OTHER
+}
+
+enum TransactionMode {
+  UPI
+  IMPS
+  NEFT
+  RTGS
+  ATM
+  CHEQUE
+  CARD
+  OTHER
+}
+
+enum TransactionDirection {
+  CREDIT
+  DEBIT
+}
+
+model CallRecord {
+  id               String                @id @default(cuid())
+  caseId           String
+  case             Case                  @relation(fields: [caseId], references: [id])
+  callerPhoneId    String
+  callerPhone      Phone                 @relation("CallerPhone", fields: [callerPhoneId], references: [id])
+  calleePhoneId    String
+  calleePhone      Phone                 @relation("CalleePhone", fields: [calleePhoneId], references: [id])
+  // CDR enrichment fields
+  callType         CallType              @default(OTHER)
+  direction        String? // "MO" | "MT"
+  targetMsisdn     String? // E.164 of the CDR subject (target subscriber)
+  imei             String? // IMEI of target subscriber's device
+  imsi             String? // IMSI of target subscriber
+  firstCellId      String?
+  lastCellId       String?
+  lac              String?
+  roamingCircle    String?
+  firstCellTowerId String?
+  firstCellTower   CellTower?            @relation("FirstCellTower", fields: [firstCellTowerId], references: [id])
+  lastCellTowerId  String?
+  lastCellTower    CellTower?            @relation("LastCellTower", fields: [lastCellTowerId], references: [id])
+  rawRowHash       String // sha256 of canonical raw row -- for deduplication
+  occurredAt       DateTime
+  durationSeconds  Int?
+  sourceRow        Int? // line or sheet row of the source file; null: not known
+  sourcePage       Int? // page of the PDF whose table the row was taken from
+  sourceSheet      String? // sheet of a workbook with more than one
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@unique([caseId, rawRowHash])
+  @@index([caseId])
+  @@index([callerPhoneId])
+  @@index([calleePhoneId])
+  @@index([caseId, targetMsisdn, occurredAt])
+  @@map("call_record")
+}
+
+model Transaction {
+  id               String                @id @default(cuid())
+  caseId           String
+  case             Case                  @relation(fields: [caseId], references: [id])
+  // For bank statements: fromAccount is the statement holder; toAccount may be null
+  fromAccountId    String?
+  fromAccount      BankAccount?          @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccountId      String?
+  toAccount        BankAccount?          @relation("ToAccount", fields: [toAccountId], references: [id])
+  amount           Decimal               @db.Decimal(14, 2)
+  // Transaction enrichment fields
+  mode             TransactionMode       @default(OTHER)
+  direction        TransactionDirection  @default(DEBIT)
+  referenceNo      String? // UTR / RRN / NEFT ref
+  narration        String?
+  balanceAfter     Decimal?              @db.Decimal(14, 2)
+  currency         String                @default("INR")
+  counterpartyRaw  String? // unresolved counterparty name/VPA
+  rawRowHash       String // sha256 of canonical raw row
+  occurredAt       DateTime
+  sourceRow        Int? // line or sheet row of the source file; null: not known
+  sourcePage       Int? // page of the PDF whose table the row was taken from
+  sourceSheet      String? // sheet of a workbook with more than one
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@unique([caseId, rawRowHash])
+  @@index([caseId])
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@map("transaction")
+}
+
+// Two persons observed together (at a location, in a time window) -- the
+// source signal, distinct from FamilyOrAssociate which is a claimed
+// relationship independent of any single sighting.
+model CoOccurrence {
+  id               String                @id @default(cuid())
+  caseId           String
+  case             Case                  @relation(fields: [caseId], references: [id])
+  personAId        String
+  personA          Person                @relation("CoOccurrencePersonA", fields: [personAId], references: [id])
+  personBId        String
+  personB          Person                @relation("CoOccurrencePersonB", fields: [personBId], references: [id])
+  locationId       String?
+  location         Location?             @relation(fields: [locationId], references: [id])
+  occurredAt       DateTime
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@index([caseId])
+  @@index([personAId])
+  @@index([personBId])
+  @@map("co_occurrence")
+}
+
+enum AssociationType {
+  FAMILY
+  ASSOCIATE
+  KNOWN_CRIMINAL_LINK
+}
+
+// A claimed/confirmed relationship between two persons -- independent of any
+// single sighting (unlike CoOccurrence).
+model FamilyOrAssociate {
+  id               String                @id @default(cuid())
+  personAId        String
+  personA          Person                @relation("AssociatePersonA", fields: [personAId], references: [id])
+  personBId        String
+  personB          Person                @relation("AssociatePersonB", fields: [personBId], references: [id])
+  associationType  AssociationType
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@unique([personAId, personBId, associationType])
+  @@index([personAId])
+  @@index([personBId])
+  @@map("family_or_associate")
+}
+
+enum OwnedAssetType {
+  PHONE
+  VEHICLE
+  BANK_ACCOUNT
+}
+
+// Ownership is its own edge (not a hard FK on Phone/Vehicle/BankAccount)
+// because it is a *claim* requiring the same confirm/reject flow as any
+// other entity-resolution candidate.
+model Ownership {
+  id               String                @id @default(cuid())
+  personId         String
+  person           Person                @relation(fields: [personId], references: [id])
+  assetType        OwnedAssetType
+  phoneId          String?
+  phone            Phone?                @relation(fields: [phoneId], references: [id])
+  vehicleId        String?
+  vehicle          Vehicle?              @relation(fields: [vehicleId], references: [id])
+  bankAccountId    String?
+  bankAccount      BankAccount?          @relation(fields: [bankAccountId], references: [id])
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  confirmed        Boolean               @default(false)
+  createdAt        DateTime              @default(now())
+
+  @@unique([personId, assetType, phoneId, vehicleId, bankAccountId])
+  @@index([personId])
+  @@index([phoneId])
+  @@index([vehicleId])
+  @@index([bankAccountId])
+  @@map("ownership")
+}
+
+// A person physically placed at a location at a time (surveillance-derived),
+// distinct from CoOccurrence which is person-to-person.
+model PhysicalProximity {
+  id               String                @id @default(cuid())
+  personId         String
+  locationId       String
+  location         Location              @relation(fields: [locationId], references: [id])
+  observedAt       DateTime
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@index([personId])
+  @@index([locationId])
+  @@map("physical_proximity")
+}

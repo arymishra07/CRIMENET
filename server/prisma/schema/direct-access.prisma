@@ -1,0 +1,126 @@
+// ============================================================================
+// DIRECT ACCESS — who changed a stored file or a row without going through the application.
+// Accounts of servers and databases only: no person is watched, and no text of a case is kept here.
+// ============================================================================
+
+/// The accounts of the store and of the database, and what each is for. Written by the set-up script only.
+model DirectAccount {
+  id        String    @id @default(cuid())
+  /// DATABASE or FILES.
+  store     String
+  name      String
+  /// APPLICATION, DOCUMENTS, BACKUP, RECORDER, MIGRATION, ROOT or PERSON. Only PERSON belongs to one person.
+  kind      String
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  @@unique([store, name])
+  @@map("direct_account")
+}
+
+/// Written by triggers, in the same transaction as the change. Numbered without holes.
+model DirectRowChange {
+  seq         BigInt   @id
+  at          DateTime
+  txid        BigInt
+  /// ROW or SCHEMA.
+  kind        String
+  /// The account that signed in, whatever it called itself afterwards.
+  account     String
+  actingAs    String
+  program     String?
+  /// Null: from the database machine itself.
+  address     String?
+  tableName   String
+  rowId       String?
+  caseId      String?
+  operation   String
+  /// Names of the changed columns, never their content.
+  columns     String[]
+  /// One of the columns is one that the application never changes.
+  fixedColumn Boolean  @default(false)
+  oldPrint    String?
+  newPrint    String?
+
+  @@index([tableName, rowId])
+  @@map("direct_row_change")
+}
+
+/// Every record collected from the store's log, the database's log and the table above. A hash chain, append-only.
+model DirectRecord {
+  seq        BigInt   @id
+  /// FILES, DATABASE_LOG, DATABASE_ROWS or COLLECTOR.
+  source     String
+  kind       String
+  at         DateTime
+  account    String?
+  address    String?
+  program    String?
+  target     String?
+  result     String?
+  detail     Json
+  /// Where the record was read. Unique, so that reading a log again adds nothing.
+  sourceRef  String?  @unique
+  recordedAt DateTime
+  prevHash   String
+  entryHash  String
+
+  @@index([kind, at])
+  @@index([target, at])
+  @@map("direct_record")
+}
+
+/// When the stored bytes of a file were last compared with their fingerprint.
+model StoredFileCheck {
+  evidenceFileId String       @id
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id], onDelete: Restrict)
+  /// MATCH, MISMATCH, MISSING or ERROR. ERROR is never "unchanged".
+  result         String
+  checkedAt      DateTime
+  lastGoodAt     DateTime?
+  /// What the store said about the object at that check.
+  storeChangedAt DateTime?
+  sizeBytes      BigInt?
+  /// Fingerprint of what the row of the file said about it, to see a row that was changed with the triggers off.
+  rowPrint       String?
+
+  @@index([checkedAt])
+  @@map("stored_file_check")
+}
+
+/// One change made outside the application, or a time without records. Open until two people have looked at it.
+model OutsideChange {
+  id             String        @id @default(cuid())
+  /// file:<id>, row:<table>:<id>, key:<key>, protection or records:<source>. One is open per subject.
+  subject        String
+  kind           String
+  evidenceFileId String?
+  evidenceFile   EvidenceFile? @relation(fields: [evidenceFileId], references: [id], onDelete: Restrict)
+  caseId         String?
+  windowFrom     DateTime?
+  windowTo       DateTime
+  /// Recorded and present fingerprint, size and the store's change time.
+  found          Json
+  state          String        @default("OPEN")
+  createdAt      DateTime      @default(now())
+  adminId        String?
+  adminAt        DateTime?
+  adminNote      String?
+  officerId      String?
+  officerAt      DateTime?
+  officerNote    String?
+  closedAt       DateTime?
+
+  @@index([state, createdAt])
+  @@index([evidenceFileId])
+  @@map("outside_change")
+}
+
+/// How far the server has looked through the records, and where the round over the stored files stands.
+model DirectWatch {
+  id        Int     @id
+  judgedSeq BigInt  @default(0)
+  listAfter String?
+
+  @@map("direct_watch")
+}

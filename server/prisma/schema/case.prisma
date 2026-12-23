@@ -1,0 +1,175 @@
+// ============================================================================
+// CASE — the anchor every source record and entity ultimately traces back to
+// ============================================================================
+enum CaseStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  CLOSED
+  ARCHIVED
+}
+
+// Classification controls who can see a case beyond station-scope rules.
+// ROUTINE: normal station-scope rules apply.
+// SENSITIVE: logged extra-carefully; SUPERVISORs still have scope access.
+// RESTRICTED: explicit CaseAssignment required even for SUPERVISORs.
+enum CaseClassification {
+  ROUTINE
+  SENSITIVE
+  RESTRICTED
+}
+
+model Case {
+  id               String             @id @default(cuid())
+  firNumber        String
+  firYear          Int
+  policeStationId  String
+  policeStation    PoliceStation      @relation(fields: [policeStationId], references: [id])
+  offenseType      String // Legacy string field, kept for backward compat
+  offenceSectionId String? // Optional FK to OffenceSection (primary section)
+  offenceSection   OffenceSection?    @relation(fields: [offenceSectionId], references: [id])
+  narrative        String
+  status           CaseStatus         @default(OPEN)
+  classification   CaseClassification @default(ROUTINE)
+  legalHold        Boolean            @default(false)
+  latitude         Float?
+  longitude        Float?
+  occurredAt       DateTime
+  registeredAt     DateTime
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  evidenceFiles              EvidenceFile[]
+  recordingUploads           RecordingUpload[]
+  checkRuns                  CheckRun[]
+  personLinks                PersonCase[]
+  protectionMarks            PersonProtectionMark[]
+  callRecords                CallRecord[]
+  transactions               Transaction[]
+  coOccurrences              CoOccurrence[]
+  narrativeEmbeddings        CaseNarrativeEmbedding[]
+  caseExports                CaseExport[]
+  warrantAccesses            WarrantAccess[]
+  warrantRequests            WarrantRequest[]
+  assignments                CaseAssignment[]
+  breakGlassGrants           BreakGlassGrant[]
+  entityResolutionCandidates EntityResolutionCandidate[]
+  analyticsSnapshots         AnalyticsSnapshot[]
+  graphVersion               Int                         @default(0)
+  faceClusters               FaceCluster[]
+  offenceSections            OffenceSectionOnCase[]
+  // X1 Need-to-Know back-relations
+  linkedAccessRequests       AccessRequest[]             @relation("LinkedAccessCase")
+  caseAccessGrants           AccessGrant[]               @relation("CaseAccessGrant")
+  firIntakes                 FirIntake[]
+
+  @@unique([policeStationId, firNumber, firYear])
+  @@index([policeStationId])
+  @@index([status])
+  @@map("case")
+}
+
+model AnalyticsSnapshot {
+  id           String   @id @default(cuid())
+  caseId       String
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  kind         String
+  graphVersion Int
+  payload      Json
+  computedAt   DateTime @default(now())
+
+  @@unique([caseId, kind])
+  @@map("analytics_snapshot")
+}
+
+// A person's involvement in a specific case — needed because Person is
+// case-independent (the same person can recur across cases) but their role
+// in each case is not.
+enum PersonRoleInCase {
+  SUSPECT
+  VICTIM
+  WITNESS
+  ASSOCIATE
+}
+
+// Sensitivity classification for a person's role in a case.
+// Drives masking in API responses, exports, and graph labels.
+// BNS s.72 / JJ Act s.74 — masking is a defensive design choice;
+// counsel confirms exact disclosure policy.
+enum PersonSensitivity {
+  NONE
+  VICTIM_SEXUAL_OFFENCE // BNS ss.64-71 victim — identity masking
+  CHILD_IN_CONFLICT // JJ Act s.74(1) — child in conflict with law
+  CHILD_VICTIM_WITNESS // JJ Act s.74(1) — child victim or witness
+}
+
+model PersonCase {
+  id          String            @id @default(cuid())
+  personId    String
+  person      Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  caseId      String
+  case        Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  role        PersonRoleInCase
+  sensitivity PersonSensitivity @default(NONE)
+  addedAt     DateTime          @default(now())
+
+  unmaskLogs PersonUnmaskLog[]
+
+  @@unique([personId, caseId, role])
+  @@index([caseId])
+  @@index([sensitivity])
+  @@map("person_case")
+}
+
+// Audit trail for every unmask event — who unmasked, why, under what authority.
+model PersonUnmaskLog {
+  id            String     @id @default(cuid())
+  personCaseId  String
+  personCase    PersonCase @relation(fields: [personCaseId], references: [id])
+  unmaskedById  String
+  unmaskedBy    User       @relation(fields: [unmaskedById], references: [id])
+  // Legal basis for the unmask — station in-charge order / IO order / victim authorisation / next-of-kin
+  unmaskReason  String
+  // Free-text reference to the written order or authorisation document
+  authorisation String?
+  // The sign-in in which the name is shown. It ends with that sign-in. Null: from before this was kept.
+  sessionId     String?
+  createdAt     DateTime   @default(now())
+
+  @@index([personCaseId])
+  @@index([sessionId])
+  @@map("person_unmask_log")
+}
+
+// Who decided that a person is protected: an officer, or the program because of a section of the case.
+enum ProtectionOrigin {
+  OFFICER
+  PROGRAM
+}
+
+/// One decision about the protection of a person in a case. What stands now is in PersonCase.sensitivity
+/// (every row of the person in the case) and Person.isMinor; this table keeps how it came about. Append-only.
+model PersonProtectionMark {
+  id              String            @id @default(cuid())
+  caseId          String
+  case            Case              @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// The record the mark was set on. It stays there when the record is merged into another.
+  personId        String
+  person          Person            @relation(fields: [personId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Counts from 1 for each person in each case.
+  number          Int
+  sensitivityFrom PersonSensitivity
+  sensitivityTo   PersonSensitivity
+  under18From     Boolean
+  under18To       Boolean
+  origin          ProtectionOrigin
+  officerId       String?
+  officer         User?             @relation(fields: [officerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reason          String?
+  /// The sections of the case that are a sexual offence, as recorded at that moment.
+  sections        String[]          @default([])
+  createdAt       DateTime          @default(now())
+
+  @@unique([caseId, personId, number])
+  @@index([personId])
+  @@map("person_protection_mark")
+}

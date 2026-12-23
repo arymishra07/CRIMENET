@@ -1,0 +1,19 @@
+To,
+The Nodal Officer,
+[BANK_NAME]
+
+Subject: Request for account freeze and watch-list under Section 91 CrPC / Section 94 BNSS
+
+Dear Sir/Madam,
+
+During the investigation of FIR No. [FIR_NO] (Case ID: [CASE_ID]), it has come to our notice that the following bank accounts maintained with your institution have been involved in suspicious transactions indicative of cyber crime/fraud.
+
+Account Details:
+[ACCOUNTS_LIST]
+
+You are hereby directed to freeze all debits from the aforementioned accounts with immediate effect to prevent the dissipation of proceeds of crime. Please provide the KYC details, account opening forms, and account statements from inception to date.
+
+Yours faithfully,
+[EXPORTER_NAME]
+[EXPORTER_DESIGNATION]
+[POLICE_STATION]

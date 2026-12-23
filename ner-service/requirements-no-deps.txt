@@ -1,0 +1,4 @@
+# Installed after requirements.txt, with --no-deps. The newest gliner asks for transformers below 5.23.0; the
+# repaired transformers is 5.25.0. What gliner itself needs is in requirements.txt or comes with transformers, and
+# test_requirements.py checks it. Move this line back to requirements.txt when a gliner release allows 5.25.0.
+gliner==0.2.30

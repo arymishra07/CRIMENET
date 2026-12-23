@@ -1,0 +1,12 @@
+node_modules
+.env*
+!.env.example
+.next
+dist
+__pycache__
+*.pyc
+coverage
+
+
+# Model files the face service downloads on first use.
+face-recognition-service/models/

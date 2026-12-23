@@ -1,0 +1,202 @@
+{
+  "version": "1.2.0",
+  "families": {
+    "picture-and-layer": {
+      "title": "Pages with a picture, a text layer or both",
+      "heldOut": false,
+      "source": "document-analysis-service/made_pdf.py, the recipe of the tests of modules M05 and M09"
+    },
+    "police-form": {
+      "title": "The invented police report of module M09",
+      "heldOut": false,
+      "source": "document-analysis-service/made_fir.py"
+    },
+    "signed-with-library": {
+      "title": "PDFs signed with the library that also checks them",
+      "heldOut": false,
+      "source": "document-analysis-service/signature_fixtures.py"
+    },
+    "fixed-papers": {
+      "title": "The invoices and replies of module M11, and the same with one thing changed",
+      "heldOut": false,
+      "source": "server/test/fixtures/finance/make-documents.ts"
+    },
+    "demo-generator": {
+      "title": "Invoices and replies drawn from a number by the demo of module M12",
+      "heldOut": false,
+      "source": "server/scripts/demo-review/papers.ts, with numbers that the module was not tried with"
+    },
+    "money-as-tested": {
+      "title": "Sums written as in the tests of module M11",
+      "heldOut": false,
+      "source": "server/src/finance/money.test.ts"
+    },
+    "statement-as-tested": {
+      "title": "Statements set as in the tests of module M11",
+      "heldOut": false,
+      "source": "server/src/finance/statement-balance.rule.test.ts"
+    },
+    "recording-box-by-box": {
+      "title": "Recordings of module M14",
+      "heldOut": false,
+      "source": "document-analysis-service/media_fixtures.py"
+    },
+    "letters-and-photos": {
+      "title": "Letters and pictures like those of module M13",
+      "heldOut": false,
+      "source": "server/src/evidence/near-copies.test.ts and media_fixtures.py"
+    },
+    "names-as-documented": {
+      "title": "Lists of names as the code's own comments describe them",
+      "heldOut": false,
+      "source": "server/src/entity-resolution/name-key.ts"
+    },
+    "server-steps": {
+      "title": "Steps of officers against the running server",
+      "heldOut": false,
+      "source": "server/scripts/benchmark/server-cases.ts, after the route tests of the modules"
+    },
+    "signed-by-hand": {
+      "title": "Signed PDFs put together byte by byte with another library",
+      "heldOut": true,
+      "source": "held_out.py: no signing library of the product takes part in making them"
+    },
+    "drawn-with-cairo": {
+      "title": "Pages from another PDF writer, some with hidden or covered text",
+      "heldOut": true,
+      "source": "held_out.py: CairoSVG; hidden text was not a case of the modules' tests"
+    },
+    "poor-scans": {
+      "title": "Small, turned, upside down and noisy scans",
+      "heldOut": true,
+      "source": "held_out.py: pictures made with Pillow and NumPy"
+    },
+    "opencv-video": {
+      "title": "MPEG-4 video written by OpenCV, and screenshots of it",
+      "heldOut": true,
+      "source": "held_out.py: another encoder, another kind of picture"
+    },
+    "sound-by-hand": {
+      "title": "A 24-bit stereo WAV file with its own header",
+      "heldOut": true,
+      "source": "held_out.py"
+    },
+    "police-form-set-anew": {
+      "title": "The police form from another PDF writer with other values",
+      "heldOut": true,
+      "source": "papers/fir.ts: the words of the form are fixed by its publisher, so only setting and values are new"
+    },
+    "bill-accounting-table": {
+      "title": "Bills as accounting programs print them",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "bill-portal-print": {
+      "title": "The print of a tax portal",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "bill-service-firm": {
+      "title": "Bills of a service firm from an online template",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "bill-hindi": {
+      "title": "Bills in Hindi",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "reply-letter": {
+      "title": "Replies written as a letter in full sentences",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "reply-form": {
+      "title": "Replies on a firm's own form",
+      "heldOut": false,
+      "source": "papers/held-out.ts. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "money-other-writing": {
+      "title": "Sums written in other everyday ways",
+      "heldOut": false,
+      "source": "cases-amounts.json, from how sums are commonly written on Indian papers. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "statement-other-banks": {
+      "title": "Statements set as other banks set them",
+      "heldOut": false,
+      "source": "cases-amounts.json. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "reports-and-extracts": {
+      "title": "A report, its extract, its translation and texts that only resemble it",
+      "heldOut": false,
+      "source": "cases-media-copies-names.json. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "names-other-lists": {
+      "title": "Lists of names as police papers often write them",
+      "heldOut": false,
+      "source": "cases-media-copies-names.json. Held out up to version 1.0.0; the rules of module M28 were made with it"
+    },
+    "hardware-cash-memo": {
+      "title": "Cash memos of a hardware shop, sums written 12,511=00 or 9,635-00",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "freight-bill": {
+      "title": "Bills of a carrier with a table of trips and reverse charge",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "e-invoice-print": {
+      "title": "Prints of an e-invoice with heads above the values",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "running-account-bill": {
+      "title": "Running account bills of two pages, the total on the second",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "hindi-shop-bill": {
+      "title": "Bills of a shop in Hindi, some with English or Devanagari figures",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "reply-email": {
+      "title": "Mails of a seller with the question quoted below",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "ledger-confirmation": {
+      "title": "Confirmations of a balance with the bill as one entry",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    },
+    "stamped-hindi-letter": {
+      "title": "Letters in Hindi or mixed, with several dates and an inward stamp",
+      "heldOut": true,
+      "source": "server/scripts/benchmark/papers/held-out-2.ts, written after the readers were extended to other layouts, by an author who had not seen them"
+    }
+  },
+  "notYetCovered": [
+    {
+      "what": "Redacted exports (module M15)",
+      "why": "The module is not part of the checkout this list was made on. Add cases with the area `export` and steps in server-cases.ts."
+    },
+    {
+      "what": "Erasure and its rehearsal (module M16)",
+      "why": "As above. Add cases with the area `erasure`."
+    },
+    {
+      "what": "Names found by the language models",
+      "why": "The models need about 2 GB and are not started. Entity recognition has its own tests in ner-service."
+    },
+    {
+      "what": "Faces, the graph, generated answers and the ledger",
+      "why": "These services are not started for the benchmark."
+    },
+    {
+      "what": "A virus found by a real scanner",
+      "why": "The scanner of the benchmark is a stand-in that looks for a harmless marker."
+    }
+  ]
+}
